@@ -92,23 +92,28 @@ def _render_lines(draw, lines: List[str], start_y: int, W: int,
 
 # ── Unsplash Photo Fetcher ───────────────────────────────────────────────────
 
-def fetch_unsplash_image(search_query: str, output_path: Path) -> Optional[Path]:
+def fetch_unsplash_image(search_query: str, output_path: Path,
+                         used_ids: set = None) -> Optional[Path]:
     if not config.UNSPLASH_ACCESS_KEY or config.UNSPLASH_ACCESS_KEY.startswith("your_"):
         return None
+    used_ids = used_ids or set()
     try:
         log.info("Unsplash: '%s'", search_query)
         resp = http_requests.get(
             "https://api.unsplash.com/search/photos",
             params={"query": search_query, "orientation": "squarish",
-                    "per_page": 10, "content_filter": "high"},
+                    "per_page": 20, "content_filter": "high"},
             headers={"Authorization": f"Client-ID {config.UNSPLASH_ACCESS_KEY}"},
             timeout=15,
         )
         resp.raise_for_status()
         results = resp.json().get("results", [])
-        if not results:
-            return None
-        photo   = random.choice(results[:5])
+        # Filter out already-used photos
+        fresh = [r for r in results if r["id"] not in used_ids]
+        if not fresh:
+            fresh = results  # fallback: allow repeats if pool exhausted
+        photo   = random.choice(fresh[:8])
+        used_ids.add(photo["id"])
         img_url = photo["urls"]["regular"]
         img_r   = http_requests.get(img_url, timeout=20)
         img     = Image.open(io.BytesIO(img_r.content)).convert("RGB")
@@ -167,12 +172,12 @@ def render_slide(
     W, H = config.IMAGE_SIZE
     acc  = theme["accent"]
 
-    # Fonts — large and bold like the template
-    h_size  = int(W * 0.090) if is_cover else int(W * 0.078)
+    # Fixed font sizes — consistent across all slides
+    h_size  = int(W * 0.100) if is_cover else int(W * 0.088)
     h_font  = _load_font("BebasNeue-Regular.ttf", h_size)
-    cat_f   = _load_font("arialbd.ttf", int(W * 0.028))
-    body_f  = _load_font("arialbd.ttf", int(W * 0.029))
-    wm_f    = _load_font("arialbd.ttf", int(W * 0.022))
+    cat_f   = _load_font("arialbd.ttf", int(W * 0.034))
+    body_f  = _load_font("arialbd.ttf", int(W * 0.038))
+    wm_f    = _load_font("arialbd.ttf", int(W * 0.024))
 
     # Background
     if bg_image_path and bg_image_path.exists():
@@ -181,26 +186,31 @@ def render_slide(
     else:
         img = _gradient_bg(theme)
 
-    # Dark gradient — only bottom 45% so the photo dominates
+    # Dark gradient — bottom 55% for readable text area
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     for y in range(H):
-        t = max(0.0, (y - H * 0.52) / (H * 0.48))
-        a = int(250 * (t ** 0.85))
+        t = max(0.0, (y - H * 0.42) / (H * 0.58))
+        a = int(255 * (t ** 0.75))
         ov.paste((0, 0, 0, a), (0, y, W, y + 1))
     img = Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
 
     draw = ImageDraw.Draw(img)
 
-    # Parse headline into lines
-    lines = [l for l in headline.replace("\\n", "\n").split("\n") if l.strip()]
+    # Parse headline into lines, word-wrap each to fit canvas, cap at 4 lines
+    lines = []
+    for l in headline.replace("\\n", "\n").split("\n"):
+        if l.strip():
+            lines.extend(_wrap_text(l.strip(), h_font, W - 80))
+    lines = lines[:4]
 
     # Calculate block height to anchor it above the dots
-    line_h   = h_font.size + 8
-    cat_h    = (cat_f.size + 14) if category else 0
-    body_h   = (body_f.size * 2 + 20) if (body and not is_cover) else 0
+    line_h   = h_font.size + 10
+    cat_h    = (cat_f.size + 18) if category else 0
+    body_h   = (body_f.size * 3 + 30) if (body and not is_cover) else 0
     block_h  = cat_h + len(lines) * line_h + body_h
-    dot_y    = H - 40
-    block_top = dot_y - block_h - 30   # 30px gap above dots
+    dot_y     = H - 48
+    block_top = dot_y - block_h - 40          # 40px gap above dots
+    block_top = max(block_top, int(H * 0.44)) # never float above mid-image
 
     y = block_top
 
@@ -209,7 +219,7 @@ def render_slide(
         cat_txt = category.upper()
         cw = cat_f.getbbox(cat_txt)[2]
         draw.text(((W - cw) // 2, y), cat_txt, font=cat_f, fill=(*acc, 255))
-        y += cat_f.size + 14
+        y += cat_f.size + 18
 
     # Headline with highlighted words
     y = _render_lines(draw, lines, y, W, h_font, acc, line_spacing=8)
@@ -218,7 +228,7 @@ def render_slide(
     if body and not is_cover:
         y += 14
         from modules.image_renderer import _wrap  # avoid circular — use local def
-        b_lines = _wrap_text(body, body_f, W - 90)[:2]
+        b_lines = _wrap_text(body, body_f, W - 120)[:3]
         for line in b_lines:
             lw = body_f.getbbox(line)[2]
             draw.text(((W - lw) // 2, y), line, font=body_f, fill=(210, 210, 210))
@@ -268,11 +278,13 @@ def render_carousel(post: dict, story: dict, output_dir: Path) -> List[Path]:
     total     = len(slides)
     output_dir.mkdir(parents=True, exist_ok=True)
     paths     = []
+    used_ids  = set()  # track used Unsplash photo IDs across all slides
 
     for i, slide in enumerate(slides):
         bg_path = fetch_unsplash_image(
             search_query=slide.get("image_search_query", story["topic"]),
             output_path=output_dir / f"bg_{i+1:02d}.jpg",
+            used_ids=used_ids,
         )
         img = render_slide(
             slide_index=i,
