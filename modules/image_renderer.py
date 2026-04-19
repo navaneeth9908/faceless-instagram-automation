@@ -28,9 +28,15 @@ log = logging.getLogger(__name__)
 def _load_font(name: str, size: int) -> ImageFont.FreeTypeFont:
     candidates = [
         config.FONTS_DIR / name,
+        # Windows
         Path("C:/Windows/Fonts/impact.ttf"),
         Path("C:/Windows/Fonts/arialbd.ttf"),
         Path("C:/Windows/Fonts/arial.ttf"),
+        # Linux (Ubuntu/Debian — installed via apt fonts-liberation fonts-dejavu)
+        Path("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
+        Path("/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"),
+        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
     ]
     for p in candidates:
         if p.exists():

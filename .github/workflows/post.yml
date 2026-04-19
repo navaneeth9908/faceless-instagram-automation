@@ -45,6 +45,9 @@ jobs:
         run: |
           sudo apt-get install -y fonts-liberation fonts-dejavu
           fc-cache -fv
+          mkdir -p assets/fonts
+          curl -fL "https://github.com/google/fonts/raw/main/ofl/bebasneue/BebasNeue-Regular.ttf" \
+            -o assets/fonts/BebasNeue-Regular.ttf
 
       # ── 5. Create .env from GitHub Secrets ───────────────────
       - name: Create .env
