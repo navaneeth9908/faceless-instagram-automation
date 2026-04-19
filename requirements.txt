@@ -5,7 +5,7 @@
 requests>=2.32.3
 
 # AI Content Generation (Google Gemini - FREE)
-google-generativeai>=0.7.0
+google-genai>=1.0.0
 
 # News Fetching
 feedparser>=6.0.11
