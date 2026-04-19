@@ -1,0 +1,161 @@
+"""
+Smart Content Hub – Main Orchestrator
+Run manually:   python main.py
+Dry run:        python main.py --dry-run
+"""
+
+import argparse
+import logging
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+# Force UTF-8 on Windows so emoji in logs don't crash
+if sys.platform == "win32":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+import config
+import modules.logger as db
+from modules.news_fetcher import pick_trending_story
+from modules.content_generator import generate_post
+from modules.image_renderer import render_carousel
+from modules.instagram_poster import post_carousel
+from modules.slack_notifier import send_post_notification, send_error_notification
+
+# ── Logging ────────────────────────────────────────────────────────────────
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s  %(levelname)-8s  %(message)s",
+    datefmt="%H:%M:%S",
+    handlers=[
+        logging.StreamHandler(sys.stdout),
+        logging.FileHandler(config.BASE_DIR / "data" / "run.log", encoding="utf-8"),
+    ],
+)
+log = logging.getLogger(__name__)
+
+_counter_file = config.BASE_DIR / "data" / "post_counter.txt"
+
+
+def _load_counter() -> int:
+    try:
+        return int(_counter_file.read_text().strip())
+    except Exception:
+        return 0
+
+
+def _save_counter(n: int):
+    _counter_file.write_text(str(n))
+
+
+# ── Pipeline ───────────────────────────────────────────────────────────────
+
+def run(dry_run: bool = False):
+    """Execute one full post cycle."""
+    start   = time.time()
+    dry_run = dry_run or config.DRY_RUN
+    tag     = "[DRY RUN] " if dry_run else ""
+
+    log.info("=" * 60)
+    log.info("%sSmart Content Hub — Post Cycle", tag)
+    log.info("Time: %s", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+    log.info("=" * 60)
+
+    db.init_db()
+
+    # 1. Find today's hottest trending story ────────────────────────────────
+    log.info("Searching Google Trends for hottest topic...")
+    story = pick_trending_story()
+    if not story:
+        msg = "No usable story found — aborting cycle"
+        log.error(msg)
+        send_error_notification(msg)
+        return False
+
+    log.info("Topic   : %s | Source: %s", story["topic"], story["source"])
+    log.info("Headline: %s", story["title"][:80])
+    if story.get("trending_keyword"):
+        log.info("Trending: '%s' (~%s searches)",
+                 story["trending_keyword"], story.get("trending_traffic", "?"))
+
+    # 2. Generate AI content (Gemini) ───────────────────────────────────────
+    try:
+        post_data = generate_post(story)
+    except Exception as exc:
+        log.error("Content generation failed: %s", exc)
+        send_error_notification(f"Content generation failed: {exc}", story)
+        return False
+
+    # 3. Log pending post ───────────────────────────────────────────────────
+    post_id = db.log_post(
+        topic=story["topic"],
+        headline=story["title"],
+        news_url=story["url"],
+        caption=post_data["caption"],
+    )
+
+    # 4. Render carousel (Unsplash backgrounds + Pillow text overlay) ────────
+    ts        = datetime.now().strftime("%Y%m%d_%H%M%S")
+    slide_dir = config.OUTPUT_DIR / ts
+    try:
+        image_paths = render_carousel(post_data, story, slide_dir)
+    except Exception as exc:
+        log.error("Image rendering failed: %s", exc)
+        db.update_post_status(post_id, "render_failed", error_msg=str(exc))
+        send_error_notification(f"Image rendering failed: {exc}", story)
+        return False
+
+    # 5. DRY RUN — show preview and stop ────────────────────────────────────
+    if dry_run:
+        log.info("DRY RUN — skipping Instagram upload")
+        log.info("Slides saved to: %s", slide_dir)
+        db.update_post_status(post_id, "dry_run")
+        _save_counter(_load_counter() + 1)
+        _print_preview(post_data, story)
+        return True
+
+    # 6. Post to Instagram (Graph API) ──────────────────────────────────────
+    try:
+        post_url = post_carousel(image_paths, post_data["caption"], post_data["hashtags"])
+        db.update_post_status(post_id, "posted", post_url=post_url)
+    except Exception as exc:
+        log.error("Instagram posting failed: %s", exc)
+        db.update_post_status(post_id, "post_failed", error_msg=str(exc))
+        send_error_notification(f"Instagram posting failed: {exc}", story)
+        return False
+
+    # 7. Slack notification ─────────────────────────────────────────────────
+    send_post_notification(story, post_url, slide_count=len(image_paths))
+
+    _save_counter(_load_counter() + 1)
+    log.info("Cycle complete in %.1fs", time.time() - start)
+    return True
+
+
+def _print_preview(post_data: dict, story: dict):
+    sep = "-" * 62
+    print(f"\n{sep}")
+    print(f"  STORY    : {story['title'][:70]}")
+    print(f"  SOURCE   : {story['source']}")
+    if story.get("trending_keyword"):
+        print(f"  TRENDING : '{story['trending_keyword']}' ({story.get('trending_traffic','?')} searches)")
+    print(sep)
+    for i, slide in enumerate(post_data["slides"], 1):
+        print(f"\n  SLIDE {i}: {slide['headline']}")
+        print(f"    Text   : {slide['body'][:100]}...")
+        print(f"    Unsplash: '{slide.get('image_search_query', 'N/A')}'")
+    print(f"\n{sep}")
+    print(f"  CAPTION  : {post_data['caption'][:250]}...")
+    print(f"  HASHTAGS : {post_data['hashtags'][:100]}...")
+    print(sep + "\n")
+
+
+# ── Entry point ────────────────────────────────────────────────────────────
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Smart Content Hub — run one post cycle")
+    parser.add_argument("--dry-run", action="store_true", help="Skip Instagram upload")
+    args    = parser.parse_args()
+    success = run(dry_run=args.dry_run)
+    sys.exit(0 if success else 1)
