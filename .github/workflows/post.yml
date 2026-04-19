@@ -36,7 +36,9 @@ jobs:
 
       # ── 3. Install dependencies ───────────────────────────────
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: |
+          pip install --upgrade pip
+          pip install --no-cache-dir -r requirements.txt
 
       # ── 4. Install system fonts (for Pillow text rendering) ───
       - name: Install fonts
