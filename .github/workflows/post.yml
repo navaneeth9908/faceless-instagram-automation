@@ -7,7 +7,7 @@ on:
   # Change these to match YOUR timezone offset from UTC
   schedule:
     - cron: "30 2 * * *"    # 8:00 AM IST (UTC+5:30)
-    - cron: "30 13 * * *"   # 7:00 PM IST (UTC+5:30)
+    - cron: "30 14 * * *"   # 8:00 PM IST (UTC+5:30)
 
   # ── Manual trigger — run anytime from GitHub UI ──────────────
   workflow_dispatch:
