@@ -11,6 +11,7 @@ To find your accountIds:
 """
 
 import logging
+import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import List, Optional
@@ -73,6 +74,8 @@ def _post(account_id: str, platform: str, media_urls: List[str],
         headers=_headers(),
         timeout=30,
     )
+    if not resp.ok:
+        log.error("Blotato %s error %s: %s", platform.upper(), resp.status_code, resp.text)
     resp.raise_for_status()
     sid = resp.json().get("postSubmissionId")
     log.info("  Blotato %s → submission %s", platform.upper(), sid)
@@ -88,6 +91,11 @@ def post_all_platforms(image_paths: List[Path], caption: str, hashtags: str) -> 
     if not config.BLOTATO_API_KEY:
         raise RuntimeError("BLOTATO_API_KEY not set")
 
+    # Instagram via Blotato: max 5 hashtags across entire post text
+    all_tags   = re.findall(r'#\w+', caption + " " + hashtags)
+    top5_tags  = " ".join(list(dict.fromkeys(all_tags))[:5])     # dedup, preserve order
+    clean_cap  = re.sub(r'#\w+', '', caption).strip()
+    ig_caption = f"{clean_cap}\n\n{top5_tags}"[:2200]
     full_caption = f"{caption}\n\n{hashtags}"[:2200]
     results: dict = {}
 
@@ -102,7 +110,7 @@ def post_all_platforms(image_paths: List[Path], caption: str, hashtags: str) -> 
                 config.BLOTATO_IG_ACCOUNT_ID,
                 "instagram",
                 media_urls,
-                full_caption,
+                ig_caption,
             )
             results["instagram"] = sid
         except Exception as exc:
