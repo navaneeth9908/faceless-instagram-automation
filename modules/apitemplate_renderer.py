@@ -2,10 +2,11 @@
 Smart Content Hub – APITemplate.io Slide Renderer
 
 Flow per slide:
-  1. Generate background image via DALL-E 3 (returns temp URL)
-  2. POST to APITemplate with template vars → download_url (PDF)
-  3. Convert PDF page → PNG via PyMuPDF
-  4. Save PNG to output dir
+  1. Generate background image via DALL-E 3
+  2. Upload image to imgbb → clean permanent URL (DALL-E URLs break CSS url())
+  3. POST to APITemplate with template vars → download_url (PDF)
+  4. Convert PDF page → PNG via PyMuPDF
+  5. Save PNG to output dir
 
 Templates (all 1080×1350 portrait):
   SCH-01-Hook    — vars: bg_image_url, quote, issue
@@ -13,6 +14,7 @@ Templates (all 1080×1350 portrait):
   SCH-03-CTA     — vars: bg_image_url, quote, eyebrow, subtext
 """
 
+import base64
 import io
 import logging
 import re
@@ -29,10 +31,33 @@ log = logging.getLogger(__name__)
 APITEMPLATE_BASE = "https://rest.apitemplate.io/v2"
 
 
-# ── DALL-E 3 background image ─────────────────────────────────────────────
+# ── Image helpers ─────────────────────────────────────────────────────────
 
-def _dalle3_url(query: str, topic: str) -> Optional[str]:
-    """Generate a background image via DALL-E 3. Returns temporary URL."""
+def _upload_imgbb(image_bytes: bytes) -> Optional[str]:
+    """Upload raw image bytes to imgbb. Returns clean public URL."""
+    if not config.IMGBB_API_KEY:
+        return None
+    try:
+        resp = http_requests.post(
+            "https://api.imgbb.com/1/upload",
+            data={
+                "key": config.IMGBB_API_KEY,
+                "image": base64.b64encode(image_bytes).decode(),
+                "expiration": 600,
+            },
+            timeout=30,
+        )
+        resp.raise_for_status()
+        url = resp.json()["data"]["url"]
+        log.info("  imgbb hosted: %s", url[:60])
+        return url
+    except Exception as exc:
+        log.warning("imgbb upload failed (%s)", exc)
+        return None
+
+
+def _dalle3_bytes(query: str, topic: str) -> Optional[bytes]:
+    """Generate background via DALL-E 3. Returns image bytes."""
     if not config.OPENAI_API_KEY:
         return None
     try:
@@ -54,16 +79,16 @@ def _dalle3_url(query: str, topic: str) -> Optional[str]:
             n=1,
             response_format="url",
         )
-        url = resp.data[0].url
+        img_bytes = http_requests.get(resp.data[0].url, timeout=30).content
         log.info("  DALL-E 3 bg: %s", query[:50])
-        return url
+        return img_bytes
     except Exception as exc:
         log.warning("DALL-E 3 failed (%s)", exc)
         return None
 
 
-def _pexels_url(query: str, used_ids: set) -> Optional[str]:
-    """Fallback: fetch a Pexels photo URL."""
+def _pexels_bytes(query: str, used_ids: set) -> Optional[bytes]:
+    """Fallback: fetch Pexels photo. Returns image bytes."""
     if not config.PEXELS_API_KEY:
         return None
     try:
@@ -81,7 +106,7 @@ def _pexels_url(query: str, used_ids: set) -> Optional[str]:
         photo = random.choice(photos[:8])
         used_ids.add(str(photo["id"]))
         log.info("  Pexels bg: %s", photo.get("photographer", "unknown"))
-        return photo["src"]["large2x"]
+        return http_requests.get(photo["src"]["large2x"], timeout=20).content
     except Exception as exc:
         log.warning("Pexels failed (%s)", exc)
         return None
@@ -99,7 +124,9 @@ def _render_pdf_bytes(template_id: str, variables: dict) -> Optional[bytes]:
             headers={"X-API-KEY": config.APITEMPLATE_API_KEY},
             timeout=45,
         )
-        resp.raise_for_status()
+        if not resp.ok:
+            log.warning("APITemplate %d: %s", resp.status_code, resp.text[:300])
+            return None
         data = resp.json()
         if data.get("status") != "success":
             log.warning("APITemplate error: %s", data)
@@ -167,13 +194,14 @@ def render_carousel(post: dict, story: dict, output_dir: Path) -> List[Path]:
     used_ids  = set()
 
     for i, slide in enumerate(slides):
-        query   = slide.get("image_search_query", topic)
-        is_hook = (i == 0)
-        is_cta  = (i == total - 1)
+        query    = slide.get("image_search_query", topic)
+        is_hook  = (i == 0)
+        is_cta   = (i == total - 1)
         headline = _clean_headline(slide["headline"])
 
-        # Background image URL
-        bg_url = _dalle3_url(query, topic) or _pexels_url(query, used_ids) or ""
+        # Get image bytes → upload to imgbb for a clean URL (DALL-E URLs break CSS)
+        img_bytes = _dalle3_bytes(query, topic) or _pexels_bytes(query, used_ids)
+        bg_url    = _upload_imgbb(img_bytes) if img_bytes else ""
 
         # Select template + variables
         if is_cta:
