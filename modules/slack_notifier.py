@@ -60,21 +60,19 @@ def send_post_notification(story: dict, post_url: str, slide_count: int = 5):
                     ),
                 },
                 {"type": "mrkdwn", "text": f"*Posted At:*\n{now_str}"},
-                {"type": "mrkdwn", "text": f"*Status:*\n✅ Live on Instagram"},
+                {"type": "mrkdwn", "text": f"*Status:*\n✅ {post_url}"},
             ],
         },
-        {
+        *([{
             "type": "actions",
-            "elements": [
-                {
-                    "type": "button",
-                    "text": {"type": "plain_text", "text": "View Instagram Post", "emoji": True},
-                    "url": post_url,
-                    "style": "primary",
-                    "action_id": "view_post",
-                },
-            ],
-        },
+            "elements": [{
+                "type": "button",
+                "text": {"type": "plain_text", "text": "View Post", "emoji": True},
+                "url": post_url,
+                "style": "primary",
+                "action_id": "view_post",
+            }],
+        }] if post_url.startswith("http") else []),
         {
             "type": "context",
             "elements": [
