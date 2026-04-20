@@ -14,8 +14,10 @@ import io
 import logging
 import random
 import re
+import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 import requests as http_requests
 from PIL import Image, ImageDraw, ImageFont
@@ -236,19 +238,40 @@ def _gradient_bg(tw: int = W, th: int = H) -> Image.Image:
     return img
 
 
+_used_ids_lock = threading.Lock()
+
+
 def _load_image(query: str, topic: str, used_ids: set,
                 tw: int = W, th: int = H) -> Image.Image:
-    raw = (
-        _fetch_dalle3(query, topic)
-        or _fetch_pexels(query, used_ids)
-        or _fetch_unsplash(query, used_ids)
-    )
+    raw = _fetch_dalle3(query, topic)
+    if not raw:
+        with _used_ids_lock:
+            raw = _fetch_pexels(query, used_ids) or _fetch_unsplash(query, used_ids)
     if raw:
         try:
             return _fill_crop(Image.open(io.BytesIO(raw)).convert("RGB"), tw, th)
         except Exception as exc:
             log.warning("Image decode failed (%s)", exc)
     return _gradient_bg(tw, th)
+
+
+def _prefetch_images(slides: list, topic: str,
+                     used_ids: set) -> Dict[int, Image.Image]:
+    """Fetch all slide background images in parallel. Returns {index: Image}."""
+    def fetch_one(idx_slide):
+        idx, slide = idx_slide
+        query = slide.get("image_search_query", topic)
+        img   = _load_image(query, topic, used_ids)
+        log.info("  Image %d/%d ready", idx + 1, len(slides))
+        return idx, img
+
+    images: Dict[int, Image.Image] = {}
+    with ThreadPoolExecutor(max_workers=len(slides)) as ex:
+        futures = {ex.submit(fetch_one, (i, s)): i for i, s in enumerate(slides)}
+        for f in as_completed(futures):
+            idx, img = f.result()
+            images[idx] = img
+    return images
 
 
 def _dark_overlay(img: Image.Image,
@@ -265,8 +288,7 @@ def _dark_overlay(img: Image.Image,
 
 # ── Slide builders ────────────────────────────────────────────────────────────
 
-def _build_cover(slide: dict, topic: str, used_ids: set) -> Image.Image:
-    img  = _load_image(slide.get("image_search_query", topic), topic, used_ids)
+def _build_cover(slide: dict, topic: str, img: Image.Image) -> Image.Image:
     img  = _dark_overlay(img, start_frac=0.20, max_alpha=215)
     draw = ImageDraw.Draw(img)
 
@@ -305,10 +327,9 @@ def _build_cover(slide: dict, topic: str, used_ids: set) -> Image.Image:
     return img
 
 
-def _build_content(slide: dict, topic: str, used_ids: set,
+def _build_content(slide: dict, img: Image.Image,
                    slide_num: int, total: int) -> Image.Image:
-    query = slide.get("image_search_query", topic)
-    photo = _load_image(query, topic, used_ids, tw=W, th=PHOTO_SPLIT)
+    photo = _fill_crop(img.copy(), W, PHOTO_SPLIT)
 
     canvas = Image.new("RGB", (W, H), DARK_PANEL)
     canvas.paste(photo, (0, 0))
@@ -350,8 +371,7 @@ def _build_content(slide: dict, topic: str, used_ids: set,
     return canvas
 
 
-def _build_cta(slide: dict, topic: str, used_ids: set) -> Image.Image:
-    img  = _load_image(slide.get("image_search_query", topic), topic, used_ids)
+def _build_cta(slide: dict, img: Image.Image) -> Image.Image:
     img  = _dark_overlay(img, start_frac=0.0, max_alpha=215)
     draw = ImageDraw.Draw(img)
 
@@ -384,20 +404,24 @@ def render_carousel(post: dict, story: dict, output_dir: Path) -> List[Path]:
     total    = len(slides)
     topic    = story["topic"]
     output_dir.mkdir(parents=True, exist_ok=True)
-    paths    = []
     used_ids = set()
 
+    # Fetch all background images in parallel (main speed bottleneck)
+    log.info("Fetching %d background images in parallel...", total)
+    bg_images = _prefetch_images(slides, topic, used_ids)
+
+    paths = []
     for i, slide in enumerate(slides):
         is_cover = (i == 0)
         is_cta   = (i == total - 1)
+        bg       = bg_images[i]
 
         if is_cover:
-            img = _build_cover(slide, topic, used_ids)
+            img = _build_cover(slide, topic, bg)
         elif is_cta:
-            img = _build_cta(slide, topic, used_ids)
+            img = _build_cta(slide, bg)
         else:
-            img = _build_content(slide, topic, used_ids,
-                                 slide_num=i + 1, total=total)
+            img = _build_content(slide, bg, slide_num=i + 1, total=total)
 
         p = output_dir / f"slide_{i+1:02d}.png"
         img.save(str(p), "PNG", optimize=True)

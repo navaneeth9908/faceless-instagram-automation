@@ -11,7 +11,7 @@ To find your accountIds:
 """
 
 import logging
-import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import List, Optional
 
@@ -33,13 +33,19 @@ def _headers() -> dict:
 
 
 def _upload_all(image_paths: List[Path]) -> List[str]:
-    """Upload slides to imgbb, return list of public URLs."""
-    urls = []
-    for path in image_paths:
-        url = _upload_to_imgbb(path, expiration_seconds=3600)
-        urls.append(url)
-        time.sleep(0.5)
-    return urls
+    """Upload all slides to imgbb in parallel, preserving order."""
+    results = {}
+    def upload_one(idx_path):
+        idx, path = idx_path
+        return idx, _upload_to_imgbb(path, expiration_seconds=3600)
+
+    with ThreadPoolExecutor(max_workers=len(image_paths)) as ex:
+        futures = {ex.submit(upload_one, (i, p)): i for i, p in enumerate(image_paths)}
+        for f in as_completed(futures):
+            idx, url = f.result()
+            results[idx] = url
+
+    return [results[i] for i in range(len(image_paths))]
 
 
 def _post(account_id: str, platform: str, media_urls: List[str],
