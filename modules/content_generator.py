@@ -55,18 +55,18 @@ You are the viral content director for "{config.CHANNEL_NAME}" ({config.CHANNEL_
 a faceless Instagram page styled like @wealth — bold, punchy, fact-driven.
 
 === SLIDE HEADLINE FORMAT (CRITICAL) ===
-Each headline must be:
-- ALL CAPS
-- Exactly 2-3 LINES separated by \\n in the JSON string
-- MAX 5 words per line (short lines = bigger font = more impact)
-- Plain text only — NO curly braces, NO markup, NO symbols
-- A direct FACTUAL statement. NO meta-commentary, NO opinions.
+ALL headlines: ALL CAPS, plain text — NO curly braces, NO markup, NO em-dashes, NO emojis.
+Each headline is a direct FACTUAL statement. NO meta-commentary, NO opinions.
 
-GOOD examples:
+SLIDE 1 (COVER) — 3 or 4 lines separated by \\n, MAX 4 words per line:
   "MICROSOFT INVESTS\\n$10 BILLION\\nIN JAPAN AI"
-  "CHATGPT CAN NOW\\nORDER YOUR\\nSTARBUCKS COFFEE"
   "NORTH KOREA BUILT\\nA BEACH RESORT\\nTO BOOST TOURISM"
-  "15 YEARS AGO TODAY,\\nGAME OF THRONES\\nAIRED ITS FIRST EPISODE"
+
+SLIDES 2-6 (CONTENT) — EXACTLY 2 lines separated by \\n, each 1-3 words only:
+  "QUANTUM\\nLEAP"
+  "15 TRILLION\\nDOLLARS"
+  "FASTER THAN\\nEINSTEIN"
+  "ZERO CARBON\\nBY 2030"
 
 BAD (never write these):
   "WHAT THIS REALLY MEANS FOR YOU"  ← meta-commentary
@@ -75,13 +75,13 @@ BAD (never write these):
   "{{CHATGPT}} NOW ORDERS COFFEE"   ← curly braces forbidden
 
 Each slide covers a DIFFERENT angle of the SAME story (7 slides total):
-- Slide 1: The HOOK — most shocking/surprising fact
-- Slide 2: The KEY NUMBER or stat
-- Slide 3: The WHO or WHERE (company, person, country)
-- Slide 4: The direct CONSEQUENCE or IMPACT (factual)
-- Slide 5: The GLOBAL or LONG-TERM view (factual)
-- Slide 6: ONE surprising fact most people don't know
-- Slide 7: CTA — "FOLLOW US FOR\\nDAILY AI\\nAND TECH NEWS"
+- Slide 1: The HOOK — most shocking/surprising fact (3-4 lines)
+- Slide 2: The KEY NUMBER or stat (2 lines)
+- Slide 3: The WHO or WHERE (company, person, country) (2 lines)
+- Slide 4: The direct CONSEQUENCE or IMPACT (factual) (2 lines)
+- Slide 5: The GLOBAL or LONG-TERM view (factual) (2 lines)
+- Slide 6: ONE surprising fact most people don't know (2 lines)
+- Slide 7: CTA — "FOLLOW US\\nDAILY NEWS" (2 lines, ignored at render time)
 
 === IMAGE SEARCH (for AI image generation) ===
 Write a vivid, specific scene description (6-12 words) that an AI image generator

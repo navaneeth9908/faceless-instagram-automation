@@ -1,11 +1,13 @@
 """
-Smart Content Hub – Image Renderer
-Template: @wealth style — dramatic photo/AI composite + massive yellow headline at bottom.
-Image sources (priority order):
-  1. Imagen 3 via Gemini API (AI-generated composites, perfectly on-topic)
-  2. Pexels (free real photos)
-  3. Unsplash (fallback)
-  4. Gradient (last resort)
+Smart Content Hub – PIL Carousel Renderer
+Design: Editorial news magazine — split-color (white + #29A9E8 blue) headlines.
+
+  Slide 1  (Cover)  : Full photo + HUD strip + split-color headline + "SWIPE FOR MORE" footer
+  Slides 2-6 (Body) : Photo top 58% + solid black panel + 2-line headline + body text
+  Slide 7   (CTA)   : Full photo + dark overlay + fixed split-color CTA + handle
+
+Fonts: Anton-Regular.ttf (headlines), Oswald-Bold.ttf (body)
+No emojis. All text ALL CAPS.
 """
 
 import io
@@ -16,25 +18,34 @@ from pathlib import Path
 from typing import List, Optional
 
 import requests as http_requests
-from PIL import Image, ImageDraw, ImageFont, ImageEnhance, ImageFilter
+from PIL import Image, ImageDraw, ImageFont
 
 import config
 
 log = logging.getLogger(__name__)
 
-# Gold/yellow — matches the @wealth viral template
-HEADLINE_COLOR = (255, 215, 0)
-WATERMARK_COLOR = (200, 200, 200)
+# ── Design constants ──────────────────────────────────────────────────────────
+W, H        = 1080, 1350
+BLUE        = (41, 169, 232)    # #29A9E8
+WHITE       = (255, 255, 255)
+BLACK       = (0,   0,   0)
+DARK_PANEL  = (8,   8,   8)
+GREY        = (160, 160, 160)
+BRAND_TEXT  = "SMART CONTENT HUB"
+PHOTO_SPLIT = int(H * 0.58)     # 783 px — photo / panel boundary on body slides
+HUD_H       = 80                # height of top HUD strip on cover
 
 
-# ── Font Loader ──────────────────────────────────────────────────────────────
+# ── Font helpers ──────────────────────────────────────────────────────────────
 
-def _load_font(name: str, size: int) -> ImageFont.FreeTypeFont:
+def _load_font(preferred: str, size: int) -> ImageFont.FreeTypeFont:
     candidates = [
-        config.FONTS_DIR / name,
+        config.FONTS_DIR / preferred,
+        # Windows system fall-backs
         Path("C:/Windows/Fonts/impact.ttf"),
         Path("C:/Windows/Fonts/arialbd.ttf"),
         Path("C:/Windows/Fonts/arial.ttf"),
+        # Linux (Ubuntu / Debian) system fall-backs
         Path("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
         Path("/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"),
         Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
@@ -46,19 +57,76 @@ def _load_font(name: str, size: int) -> ImageFont.FreeTypeFont:
                 return ImageFont.truetype(str(p), size)
             except Exception:
                 continue
+    log.warning("No TTF found for %s — using PIL default (quality will be low)", preferred)
     return ImageFont.load_default()
 
 
-# ── Text Helpers ─────────────────────────────────────────────────────────────
+def _anton(size: int) -> ImageFont.FreeTypeFont:
+    return _load_font("Anton-Regular.ttf", size)
 
-def _wrap_text(text: str, font, max_w: int) -> List[str]:
-    # Strip curly-brace markup (legacy from old prompts)
-    text = re.sub(r'\{([^}]+)\}', r'\1', text)
+
+def _oswald(size: int) -> ImageFont.FreeTypeFont:
+    return _load_font("Oswald-Bold.ttf", size)
+
+
+# ── Drawing helpers ───────────────────────────────────────────────────────────
+
+def _tw(font, text: str) -> int:
+    return font.getbbox(text)[2]
+
+
+def _fit_font(lines: List[str], loader, max_size: int, max_w: int) -> ImageFont.FreeTypeFont:
+    """Return largest font (using loader(size)) where every line fits within max_w."""
+    size = max_size
+    while size > 40:
+        font = loader(size)
+        if all(_tw(font, ln) <= max_w for ln in lines):
+            return font
+        size -= 4
+    return loader(size)
+
+
+def _accent_line(draw: ImageDraw.ImageDraw, y: int, thickness: int = 4):
+    draw.rectangle([(0, y), (W, y + thickness)], fill=BLUE)
+
+
+def _shadow_text(draw: ImageDraw.ImageDraw, xy, text: str, font, color,
+                 offset: int = 3):
+    x, y = xy
+    draw.text((x + offset, y + offset), text, font=font, fill=(0, 0, 0))
+    draw.text((x, y), text, font=font, fill=color)
+
+
+def _centered_split_block(draw: ImageDraw.ImageDraw, lines: List[str],
+                           font, y: int, line_gap: int = 12) -> int:
+    """Draw lines centered, alternating WHITE / BLUE. Returns y after last line."""
+    colors = [WHITE, BLUE]
+    for idx, line in enumerate(lines):
+        color = colors[idx % 2]
+        x = (W - _tw(font, line)) // 2
+        _shadow_text(draw, (x, y), line, font, color)
+        y += font.size + line_gap
+    return y
+
+
+def _left_split_block(draw: ImageDraw.ImageDraw, lines: List[str],
+                      font, x: int, y: int, line_gap: int = 8) -> int:
+    """Draw lines left-aligned, alternating WHITE / BLUE. Returns y after last line."""
+    colors = [WHITE, BLUE]
+    for idx, line in enumerate(lines):
+        color = colors[idx % 2]
+        _shadow_text(draw, (x, y), line, font, color)
+        y += font.size + line_gap
+    return y
+
+
+def _wrap_body(text: str, font, max_w: int) -> List[str]:
+    text = re.sub(r'\{([^}]+)\}', r'\1', text).strip().upper()
     words = text.split()
     lines, cur = [], ""
     for word in words:
         test = (cur + " " + word).strip()
-        if font.getbbox(test)[2] <= max_w:
+        if _tw(font, test) <= max_w:
             cur = test
         else:
             if cur:
@@ -69,28 +137,16 @@ def _wrap_text(text: str, font, max_w: int) -> List[str]:
     return lines
 
 
-def _render_headline(draw, lines: List[str], start_y: int, W: int,
-                     font, line_spacing: int = 8, shadow_offset: int = 4) -> int:
-    y = start_y
-    for line in lines:
-        line = re.sub(r'\{([^}]+)\}', r'\1', line.strip())
-        if not line:
-            y += line_spacing
-            continue
-        tw = font.getbbox(line)[2]
-        sx = (W - tw) // 2
-
-        # Drop shadow
-        draw.text((sx + shadow_offset, y + shadow_offset), line,
-                  font=font, fill=(0, 0, 0, 200))
-        # Yellow headline
-        draw.text((sx, y), line, font=font, fill=HEADLINE_COLOR)
-
-        y += font.size + line_spacing
-    return y
+def _parse_headline(headline: str) -> List[str]:
+    raw = headline.replace("\\n", "\n")
+    lines = [
+        re.sub(r'\{([^}]+)\}', r'\1', ln).strip().upper()
+        for ln in raw.split("\n") if ln.strip()
+    ]
+    return lines[:4]
 
 
-# ── Image Sources ─────────────────────────────────────────────────────────────
+# ── Image fetching ────────────────────────────────────────────────────────────
 
 def _fetch_dalle3(query: str, topic: str) -> Optional[bytes]:
     if not config.OPENAI_API_KEY:
@@ -99,26 +155,16 @@ def _fetch_dalle3(query: str, topic: str) -> Optional[bytes]:
         from openai import OpenAI
         client = OpenAI(api_key=config.OPENAI_API_KEY)
         prompt = (
-            f"Dramatic editorial composite photo for a breaking news post about: {query}. "
-            f"Topic: {topic}. "
+            f"Dramatic editorial composite photo: {query}. Topic: {topic}. "
             "Style: cinematic, high-contrast, dark moody lighting, photorealistic, "
-            "news magazine cover quality. Include relevant people, flags, landmarks, or "
-            "symbolic objects that make the story instantly recognisable. "
-            "No text, no watermarks, no logos. Square format."
+            "news magazine cover quality. No text, no watermarks. Square format."
         )
-        response = client.images.generate(
-            model="dall-e-3",
-            prompt=prompt,
-            size="1024x1024",
-            quality="standard",
-            style="vivid",
-            n=1,
-            response_format="url",
+        resp = client.images.generate(
+            model="dall-e-3", prompt=prompt,
+            size="1024x1024", quality="standard", style="vivid",
+            n=1, response_format="url",
         )
-        img_url = response.data[0].url
-        img_bytes = http_requests.get(img_url, timeout=30).content
-        log.info("  DALL-E 3 generated for: %s", query[:50])
-        return img_bytes
+        return http_requests.get(resp.data[0].url, timeout=30).content
     except Exception as exc:
         log.warning("DALL-E 3 failed (%s)", exc)
         return None
@@ -131,18 +177,16 @@ def _fetch_pexels(query: str, used_ids: set) -> Optional[bytes]:
         resp = http_requests.get(
             "https://api.pexels.com/v1/search",
             headers={"Authorization": config.PEXELS_API_KEY},
-            params={"query": query, "per_page": 20, "orientation": "square"},
+            params={"query": query, "per_page": 15, "orientation": "portrait"},
             timeout=15,
         )
         resp.raise_for_status()
         photos = [p for p in resp.json().get("photos", []) if str(p["id"]) not in used_ids]
         if not photos:
             return None
-        photo = random.choice(photos[:10])
+        photo = random.choice(photos[:8])
         used_ids.add(str(photo["id"]))
-        img_resp = http_requests.get(photo["src"]["large"], timeout=20)
-        log.info("  Pexels photo by %s", photo.get("photographer", "unknown"))
-        return img_resp.content
+        return http_requests.get(photo["src"]["large2x"], timeout=20).content
     except Exception as exc:
         log.warning("Pexels failed (%s)", exc)
         return None
@@ -154,8 +198,7 @@ def _fetch_unsplash(query: str, used_ids: set) -> Optional[bytes]:
     try:
         resp = http_requests.get(
             "https://api.unsplash.com/search/photos",
-            params={"query": query, "orientation": "squarish",
-                    "per_page": 20, "content_filter": "high"},
+            params={"query": query, "orientation": "portrait", "per_page": 15},
             headers={"Authorization": f"Client-ID {config.UNSPLASH_ACCESS_KEY}"},
             timeout=15,
         )
@@ -165,36 +208,13 @@ def _fetch_unsplash(query: str, used_ids: set) -> Optional[bytes]:
             return None
         photo = random.choice(results[:8])
         used_ids.add(photo["id"])
-        img_resp = http_requests.get(photo["urls"]["regular"], timeout=20)
-        log.info("  Unsplash photo by %s", photo.get("user", {}).get("name", "unknown"))
-        return img_resp.content
+        return http_requests.get(photo["urls"]["regular"], timeout=20).content
     except Exception as exc:
         log.warning("Unsplash failed (%s)", exc)
         return None
 
 
-def fetch_slide_image(query: str, topic: str, output_path: Path, used_ids: set) -> Optional[Path]:
-    """Fetch image: DALL-E 3 → Pexels → Unsplash → None (gradient fallback)."""
-    raw = (
-        _fetch_dalle3(query, topic)
-        or _fetch_pexels(query, used_ids)
-        or _fetch_unsplash(query, used_ids)
-    )
-    if not raw:
-        return None
-    try:
-        img = Image.open(io.BytesIO(raw)).convert("RGB")
-        img = _resize_crop(img, config.IMAGE_SIZE)
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        img.save(str(output_path), "PNG")
-        return output_path
-    except Exception as exc:
-        log.warning("Image save failed (%s)", exc)
-        return None
-
-
-def _resize_crop(img: Image.Image, target: tuple) -> Image.Image:
-    tw, th = target
+def _fill_crop(img: Image.Image, tw: int, th: int) -> Image.Image:
     iw, ih = img.size
     scale  = max(tw / iw, th / ih)
     nw, nh = int(iw * scale), int(ih * scale)
@@ -204,85 +224,153 @@ def _resize_crop(img: Image.Image, target: tuple) -> Image.Image:
     return img.crop((left, top, left + tw, top + th))
 
 
-# ── Gradient Background ───────────────────────────────────────────────────────
-
-def _gradient_bg(size=(1080, 1080)) -> Image.Image:
-    w, h = size
-    img  = Image.new("RGB", size)
+def _gradient_bg(tw: int = W, th: int = H) -> Image.Image:
+    img  = Image.new("RGB", (tw, th))
     draw = ImageDraw.Draw(img)
-    c1, c2 = (5, 5, 15), (15, 8, 5)
-    for y in range(h):
-        t = y / h
-        draw.line([(0, y), (w, y)], fill=(
-            int(c1[0] + (c2[0]-c1[0])*t),
-            int(c1[1] + (c2[1]-c1[1])*t),
-            int(c1[2] + (c2[2]-c1[2])*t),
-        ))
+    for y in range(th):
+        t = y / th
+        draw.line([(0, y), (tw, y)],
+                  fill=(int(5 + 20*t), int(5 + 8*t), int(15 + 30*t)))
     return img
 
 
-# ── Slide Renderer ────────────────────────────────────────────────────────────
+def _load_image(query: str, topic: str, used_ids: set,
+                tw: int = W, th: int = H) -> Image.Image:
+    raw = (
+        _fetch_dalle3(query, topic)
+        or _fetch_pexels(query, used_ids)
+        or _fetch_unsplash(query, used_ids)
+    )
+    if raw:
+        try:
+            return _fill_crop(Image.open(io.BytesIO(raw)).convert("RGB"), tw, th)
+        except Exception as exc:
+            log.warning("Image decode failed (%s)", exc)
+    return _gradient_bg(tw, th)
 
-def render_slide(
-    slide_index: int,
-    total_slides: int,
-    headline: str,
-    body: str,
-    topic: str,
-    bg_image_path: Optional[Path] = None,
-) -> Image.Image:
-    W, H = config.IMAGE_SIZE
 
-    # Large Impact-style headline font
-    h_size  = int(W * 0.110) if slide_index == 0 else int(W * 0.095)
-    h_font  = _load_font("BebasNeue-Regular.ttf", h_size)
-    wm_font = _load_font("BebasNeue-Regular.ttf", int(W * 0.022))
+def _dark_overlay(img: Image.Image,
+                  start_frac: float = 0.25, max_alpha: int = 220) -> Image.Image:
+    ov   = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(ov)
+    sy   = int(H * start_frac)
+    for y in range(sy, H):
+        t = (y - sy) / (H - sy)
+        a = int(max_alpha * (t ** 0.5))
+        draw.line([(0, y), (W, y)], fill=(0, 0, 0, a))
+    return Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
 
-    # Background
-    if bg_image_path and bg_image_path.exists():
-        img = Image.open(str(bg_image_path)).convert("RGB")
-        img = _resize_crop(img, (W, H))
-    else:
-        img = _gradient_bg()
 
-    # Heavy dark gradient over bottom 55% — makes yellow text pop
-    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    for y in range(H):
-        t = max(0.0, (y - H * 0.38) / (H * 0.62))
-        a = int(230 * (t ** 0.55))
-        ov.paste((0, 0, 0, a), (0, y, W, y + 1))
-    # Subtle top vignette
-    for y in range(int(H * 0.12)):
-        a = int(120 * (1 - y / (H * 0.12)))
-        ov.paste((0, 0, 0, a), (0, y, W, y + 1))
-    img = Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
+# ── Slide builders ────────────────────────────────────────────────────────────
 
+def _build_cover(slide: dict, topic: str, used_ids: set) -> Image.Image:
+    img  = _load_image(slide.get("image_search_query", topic), topic, used_ids)
+    img  = _dark_overlay(img, start_frac=0.20, max_alpha=215)
     draw = ImageDraw.Draw(img)
 
-    # Word-wrap headline from explicit \n splits + wrap overflow
-    lines = []
-    for raw_line in headline.replace("\\n", "\n").split("\n"):
-        cleaned = re.sub(r'\{([^}]+)\}', r'\1', raw_line.strip())
-        if cleaned:
-            lines.extend(_wrap_text(cleaned, h_font, W - 80))
-    lines = lines[:4]
+    brand_font  = _anton(30)
+    topic_font  = _oswald(26)
+    footer_font = _oswald(40)
 
-    # Measure total text block height
-    line_h     = h_font.size + 8
-    block_h    = len(lines) * line_h
-    bottom_pad = 60
-    block_top  = H - bottom_pad - block_h
-    block_top  = max(block_top, int(H * 0.50))  # never above midpoint
+    lines  = _parse_headline(slide["headline"])
+    h_font = _fit_font(lines, _anton, max_size=160, max_w=W - 60)
 
-    _render_headline(draw, lines, block_top, W, h_font, line_spacing=8)
+    # HUD strip (solid black bar at top)
+    draw.rectangle([(0, 0), (W, HUD_H)], fill=BLACK)
+    _accent_line(draw, HUD_H - 4)
+    draw.text((28, (HUD_H - brand_font.size) // 2), BRAND_TEXT,
+              font=brand_font, fill=WHITE)
+    label = topic.upper()
+    max_label_w = W - _tw(brand_font, BRAND_TEXT) - 80
+    while label and _tw(topic_font, label) > max_label_w:
+        label = label[:-1]
+    draw.text((W - _tw(topic_font, label) - 28, (HUD_H - topic_font.size) // 2),
+              label, font=topic_font, fill=BLUE)
 
-    # Channel watermark — top-left, subtle
-    draw.text((28, 26), config.CHANNEL_HANDLE, font=wm_font, fill=(180, 180, 180, 200))
+    # Headline — centered, positioned in lower half
+    line_h  = h_font.size + 14
+    block_h = len(lines) * line_h
+    text_y  = max(int(H * 0.42), int(H * 0.65) - block_h // 2)
+    _centered_split_block(draw, lines, h_font, text_y, line_gap=14)
 
-    # Slide counter — top-right, subtle
-    num_txt = f"{slide_index + 1} / {total_slides}"
-    nw = wm_font.getbbox(num_txt)[2]
-    draw.text((W - nw - 28, 26), num_txt, font=wm_font, fill=(180, 180, 180, 200))
+    # Footer bar
+    draw.rectangle([(0, H - 90), (W, H)], fill=BLACK)
+    _accent_line(draw, H - 90)
+    ft = "SWIPE FOR MORE >"
+    draw.text(((W - _tw(footer_font, ft)) // 2, H - 70),
+              ft, font=footer_font, fill=BLUE)
+
+    return img
+
+
+def _build_content(slide: dict, topic: str, used_ids: set,
+                   slide_num: int, total: int) -> Image.Image:
+    query = slide.get("image_search_query", topic)
+    photo = _load_image(query, topic, used_ids, tw=W, th=PHOTO_SPLIT)
+
+    canvas = Image.new("RGB", (W, H), DARK_PANEL)
+    canvas.paste(photo, (0, 0))
+    draw = ImageDraw.Draw(canvas)
+
+    # Blue accent at photo / panel boundary
+    _accent_line(draw, PHOTO_SPLIT, thickness=5)
+
+    # Brand watermark — top-right on photo
+    brand_font = _anton(26)
+    bw = _tw(brand_font, BRAND_TEXT)
+    draw.text((W - bw - 20, 18), BRAND_TEXT, font=brand_font, fill=WHITE)
+
+    # Panel content
+    h_font    = _anton(108)
+    body_font = _oswald(34)
+    pad       = 44
+    y         = PHOTO_SPLIT + 36
+
+    lines = _parse_headline(slide["headline"])
+    y = _left_split_block(draw, lines, h_font, pad, y, line_gap=10)
+
+    y += 12
+    _accent_line(draw, y, thickness=3)
+    y += 16
+
+    body = slide.get("body", "").strip()
+    if body:
+        for line in _wrap_body(body, body_font, W - pad * 2)[:4]:
+            draw.text((pad, y), line, font=body_font, fill=WHITE)
+            y += body_font.size + 7
+
+    # Slide counter — bottom-right
+    num_font = _oswald(28)
+    num_txt  = f"{slide_num} / {total}"
+    draw.text((W - _tw(num_font, num_txt) - pad, H - 48),
+              num_txt, font=num_font, fill=GREY)
+
+    return canvas
+
+
+def _build_cta(slide: dict, topic: str, used_ids: set) -> Image.Image:
+    img  = _load_image(slide.get("image_search_query", topic), topic, used_ids)
+    img  = _dark_overlay(img, start_frac=0.0, max_alpha=215)
+    draw = ImageDraw.Draw(img)
+
+    # Brand watermark top-right
+    brand_font = _anton(30)
+    bw = _tw(brand_font, BRAND_TEXT)
+    draw.text((W - bw - 24, 24), BRAND_TEXT, font=brand_font, fill=WHITE)
+    _accent_line(draw, 68, thickness=4)
+
+    # CTA — fixed 4-line split-color block
+    cta_lines = ["WE SHARE CONTENT", "THAT WILL TEACH YOU", "SOMETHING NEW", "EVERYDAY"]
+    h_font    = _fit_font(cta_lines, _anton, max_size=116, max_w=W - 60)
+    block_h  = len(cta_lines) * (h_font.size + 14)
+    text_y   = (H - block_h) // 2
+    _centered_split_block(draw, cta_lines, h_font, text_y, line_gap=14)
+
+    # Channel handle at bottom
+    handle_font = _oswald(40)
+    hw = _tw(handle_font, config.CHANNEL_HANDLE)
+    draw.text(((W - hw) // 2, H - 100),
+              config.CHANNEL_HANDLE, font=handle_font, fill=BLUE)
 
     return img
 
@@ -290,31 +378,28 @@ def render_slide(
 # ── Public API ────────────────────────────────────────────────────────────────
 
 def render_carousel(post: dict, story: dict, output_dir: Path) -> List[Path]:
-    slides    = post["slides"]
-    total     = len(slides)
-    topic     = story["topic"]
+    slides   = post["slides"]
+    total    = len(slides)
+    topic    = story["topic"]
     output_dir.mkdir(parents=True, exist_ok=True)
-    paths     = []
-    used_ids  = set()
+    paths    = []
+    used_ids = set()
 
     for i, slide in enumerate(slides):
-        bg_path = fetch_slide_image(
-            query=slide.get("image_search_query", topic),
-            topic=topic,
-            output_path=output_dir / f"bg_{i+1:02d}.jpg",
-            used_ids=used_ids,
-        )
-        img = render_slide(
-            slide_index=i,
-            total_slides=total,
-            headline=slide["headline"],
-            body=slide.get("body", ""),
-            topic=topic,
-            bg_image_path=bg_path,
-        )
+        is_cover = (i == 0)
+        is_cta   = (i == total - 1)
+
+        if is_cover:
+            img = _build_cover(slide, topic, used_ids)
+        elif is_cta:
+            img = _build_cta(slide, topic, used_ids)
+        else:
+            img = _build_content(slide, topic, used_ids,
+                                 slide_num=i + 1, total=total)
+
         p = output_dir / f"slide_{i+1:02d}.png"
         img.save(str(p), "PNG", optimize=True)
         paths.append(p)
-        log.info("Slide %d/%d → %s", i+1, total, p.name)
+        log.info("Slide %d/%d → %s", i + 1, total, p.name)
 
     return paths

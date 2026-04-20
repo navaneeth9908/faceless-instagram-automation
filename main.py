@@ -100,14 +100,8 @@ def run(dry_run: bool = False):
     ts        = datetime.now().strftime("%Y%m%d_%H%M%S")
     slide_dir = config.OUTPUT_DIR / ts
     try:
-        if config.APITEMPLATE_API_KEY:
-            log.info("Rendering via APITemplate + DALL-E 3...")
-            image_paths = apitemplate_renderer.render_carousel(post_data, story, slide_dir)
-            if not image_paths:
-                raise RuntimeError("APITemplate returned 0 slides")
-        else:
-            log.info("APITemplate not configured — falling back to PIL renderer...")
-            image_paths = pil_renderer.render_carousel(post_data, story, slide_dir)
+        log.info("Rendering slides via PIL renderer...")
+        image_paths = pil_renderer.render_carousel(post_data, story, slide_dir)
     except Exception as exc:
         log.error("Image rendering failed: %s", exc)
         db.update_post_status(post_id, "render_failed", error_msg=str(exc))
