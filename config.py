@@ -19,14 +19,23 @@ DB_PATH    = BASE_DIR / "data" / "posts.db"
 for d in [ASSETS_DIR, FONTS_DIR, OUTPUT_DIR, DB_PATH.parent]:
     d.mkdir(parents=True, exist_ok=True)
 
-# ── Gemini AI (FREE) ───────────────────────────────────────────────────────
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL   = "models/gemini-2.5-flash"   # Latest free-tier model
+# ── OpenAI (content generation + DALL-E 3 images) ─────────────────────────
+OPENAI_API_KEY    = os.getenv("OPENAI_API_KEY", "")
+OPENAI_TEXT_MODEL = "gpt-4o"
+
+# ── APITemplate.io (slide rendering via HTML templates) ────────────────────
+APITEMPLATE_API_KEY  = os.getenv("APITEMPLATE_API_KEY", "")
+APITEMPLATE_HOOK     = "06477b231f144160"   # SCH-01-Hook    (slide 1)
+APITEMPLATE_CONTENT  = "55177b231f1b3ec4"   # SCH-02-Content (slides 2-6)
+APITEMPLATE_CTA      = "65e77b231f135d82"   # SCH-03-CTA     (slide 7)
 
 # ── News APIs ──────────────────────────────────────────────────────────────
 NEWS_API_KEY = os.getenv("NEWS_API_KEY", "")
 
-# ── Unsplash (FREE real photos) ────────────────────────────────────────────
+# ── Pexels (FREE real photos — primary) ────────────────────────────────────
+PEXELS_API_KEY = os.getenv("PEXELS_API_KEY", "")
+
+# ── Unsplash (FREE real photos — secondary) ─────────────────────────────────
 UNSPLASH_ACCESS_KEY = os.getenv("UNSPLASH_ACCESS_KEY", "")
 
 # ── Instagram Graph API ────────────────────────────────────────────────────
@@ -35,8 +44,15 @@ IG_ACCESS_TOKEN = os.getenv("IG_ACCESS_TOKEN", "")
 GRAPH_API_VER  = "v20.0"
 GRAPH_API_BASE = f"https://graph.facebook.com/{GRAPH_API_VER}"
 
-# ── imgbb (free public image hosting — needed by Graph API) ───────────────
+# ── imgbb (free public image hosting — Blotato needs public URLs) ─────────
 IMGBB_API_KEY = os.getenv("IMGBB_API_KEY", "")
+
+# ── Blotato (multi-platform posting: Instagram + TikTok + Facebook) ────────
+BLOTATO_API_KEY       = os.getenv("BLOTATO_API_KEY", "")
+BLOTATO_IG_ACCOUNT_ID = os.getenv("BLOTATO_IG_ACCOUNT_ID", "")
+BLOTATO_TT_ACCOUNT_ID = os.getenv("BLOTATO_TT_ACCOUNT_ID", "")
+BLOTATO_FB_ACCOUNT_ID = os.getenv("BLOTATO_FB_ACCOUNT_ID", "")
+BLOTATO_FB_PAGE_ID    = os.getenv("BLOTATO_FB_PAGE_ID", "")
 
 # ── Slack Notifications ────────────────────────────────────────────────────
 SLACK_BOT_TOKEN = os.getenv("SLACK_BOT_TOKEN", "")

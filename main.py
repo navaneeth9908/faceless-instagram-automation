@@ -19,8 +19,9 @@ import config
 import modules.logger as db
 from modules.news_fetcher import pick_trending_story
 from modules.content_generator import generate_post
-from modules.image_renderer import render_carousel
-from modules.instagram_poster import post_carousel
+import modules.apitemplate_renderer as apitemplate_renderer
+import modules.image_renderer as pil_renderer
+from modules.blotato_poster import post_all_platforms
 from modules.slack_notifier import send_post_notification, send_error_notification
 
 # ── Logging ────────────────────────────────────────────────────────────────
@@ -95,11 +96,18 @@ def run(dry_run: bool = False):
         caption=post_data["caption"],
     )
 
-    # 4. Render carousel (Unsplash backgrounds + Pillow text overlay) ────────
+    # 4. Render carousel slides ─────────────────────────────────────────────
     ts        = datetime.now().strftime("%Y%m%d_%H%M%S")
     slide_dir = config.OUTPUT_DIR / ts
     try:
-        image_paths = render_carousel(post_data, story, slide_dir)
+        if config.APITEMPLATE_API_KEY:
+            log.info("Rendering via APITemplate + DALL-E 3...")
+            image_paths = apitemplate_renderer.render_carousel(post_data, story, slide_dir)
+            if not image_paths:
+                raise RuntimeError("APITemplate returned 0 slides")
+        else:
+            log.info("APITemplate not configured — falling back to PIL renderer...")
+            image_paths = pil_renderer.render_carousel(post_data, story, slide_dir)
     except Exception as exc:
         log.error("Image rendering failed: %s", exc)
         db.update_post_status(post_id, "render_failed", error_msg=str(exc))
@@ -115,14 +123,19 @@ def run(dry_run: bool = False):
         _print_preview(post_data, story)
         return True
 
-    # 6. Post to Instagram (Graph API) ──────────────────────────────────────
+    # 6. Post to all platforms via Blotato ─────────────────────────────────
     try:
-        post_url = post_carousel(image_paths, post_data["caption"], post_data["hashtags"])
+        platform_results = post_all_platforms(
+            image_paths, post_data["caption"], post_data["hashtags"]
+        )
+        platforms_posted = list(platform_results.keys())
+        log.info("Posted to: %s", ", ".join(platforms_posted))
+        post_url = f"Posted to {', '.join(platforms_posted)}"
         db.update_post_status(post_id, "posted", post_url=post_url)
     except Exception as exc:
-        log.error("Instagram posting failed: %s", exc)
+        log.error("Blotato posting failed: %s", exc)
         db.update_post_status(post_id, "post_failed", error_msg=str(exc))
-        send_error_notification(f"Instagram posting failed: {exc}", story)
+        send_error_notification(f"Blotato posting failed: {exc}", story)
         return False
 
     # 7. Slack notification ─────────────────────────────────────────────────

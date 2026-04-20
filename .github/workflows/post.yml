@@ -50,15 +50,22 @@ jobs:
             -o assets/fonts/BebasNeue-Regular.ttf
 
       # ── 5. Create .env from GitHub Secrets ───────────────────
+      # ── 4b. Add new secrets to .env ──────────────────────────────
       - name: Create .env
         run: |
           cat > .env << EOF
           GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}
+          APITEMPLATE_API_KEY=${{ secrets.APITEMPLATE_API_KEY }}
           NEWS_API_KEY=${{ secrets.NEWS_API_KEY }}
+          PEXELS_API_KEY=${{ secrets.PEXELS_API_KEY }}
           UNSPLASH_ACCESS_KEY=${{ secrets.UNSPLASH_ACCESS_KEY }}
-          IG_ACCOUNT_ID=${{ secrets.IG_ACCOUNT_ID }}
-          IG_ACCESS_TOKEN=${{ secrets.IG_ACCESS_TOKEN }}
           IMGBB_API_KEY=${{ secrets.IMGBB_API_KEY }}
+          BLOTATO_API_KEY=${{ secrets.BLOTATO_API_KEY }}
+          BLOTATO_IG_ACCOUNT_ID=${{ secrets.BLOTATO_IG_ACCOUNT_ID }}
+          BLOTATO_TT_ACCOUNT_ID=${{ secrets.BLOTATO_TT_ACCOUNT_ID }}
+          BLOTATO_FB_ACCOUNT_ID=${{ secrets.BLOTATO_FB_ACCOUNT_ID }}
+          BLOTATO_FB_PAGE_ID=${{ secrets.BLOTATO_FB_PAGE_ID }}
           SLACK_BOT_TOKEN=${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CHANNEL=${{ secrets.SLACK_CHANNEL }}
           MORNING_POST_TIME=08:00

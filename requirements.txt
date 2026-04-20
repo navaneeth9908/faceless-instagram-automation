@@ -1,11 +1,17 @@
 # Smart Content Hub – Instagram Automation
 # Install with: pip install -r requirements.txt
 
-# Instagram (Meta Graph API)
+# HTTP
 requests>=2.32.3
 
-# AI Content Generation (Google Gemini - FREE)
+# AI Content Generation (Google Gemini)
 google-genai>=1.0.0
+
+# AI Image Generation (OpenAI DALL-E 3)
+openai>=1.0.0
+
+# PDF → PNG conversion (for APITemplate slides)
+pymupdf>=1.24.0
 
 # News Fetching
 feedparser>=6.0.11
