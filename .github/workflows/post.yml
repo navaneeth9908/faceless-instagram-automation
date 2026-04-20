@@ -48,8 +48,6 @@ jobs:
           mkdir -p assets/fonts
           curl -fL "https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf" \
             -o assets/fonts/Anton-Regular.ttf
-          curl -fL "https://github.com/google/fonts/raw/main/ofl/oswald/static/Oswald-Bold.ttf" \
-            -o assets/fonts/Oswald-Bold.ttf
           curl -fL "https://github.com/google/fonts/raw/main/ofl/bebasneue/BebasNeue-Regular.ttf" \
             -o assets/fonts/BebasNeue-Regular.ttf
 

@@ -46,6 +46,8 @@ def _load_font(preferred: str, size: int) -> ImageFont.FreeTypeFont:
         Path("C:/Windows/Fonts/arialbd.ttf"),
         Path("C:/Windows/Fonts/arial.ttf"),
         # Linux (Ubuntu / Debian) system fall-backs
+        Path("/usr/share/fonts/truetype/lato/Lato-Bold.ttf"),
+        Path("/usr/share/fonts/truetype/lato/Lato-Regular.ttf"),
         Path("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
         Path("/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"),
         Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
