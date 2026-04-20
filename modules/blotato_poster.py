@@ -37,7 +37,7 @@ def _upload_all(image_paths: List[Path]) -> List[str]:
     results = {}
     def upload_one(idx_path):
         idx, path = idx_path
-        return idx, _upload_to_imgbb(path, expiration_seconds=3600)
+        return idx, _upload_to_imgbb(path, expiration_seconds=0)  # 0 = permanent; prevents URL expiry before Blotato processes
 
     with ThreadPoolExecutor(max_workers=len(image_paths)) as ex:
         futures = {ex.submit(upload_one, (i, p)): i for i, p in enumerate(image_paths)}

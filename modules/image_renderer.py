@@ -423,8 +423,8 @@ def render_carousel(post: dict, story: dict, output_dir: Path) -> List[Path]:
         else:
             img = _build_content(slide, bg, slide_num=i + 1, total=total)
 
-        p = output_dir / f"slide_{i+1:02d}.png"
-        img.save(str(p), "PNG", optimize=True)
+        p = output_dir / f"slide_{i+1:02d}.jpg"
+        img.save(str(p), "JPEG", quality=92, optimize=True)
         paths.append(p)
         log.info("Slide %d/%d → %s", i + 1, total, p.name)
 
