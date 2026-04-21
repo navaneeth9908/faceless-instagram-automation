@@ -51,7 +51,16 @@ jobs:
           curl -fL "https://github.com/google/fonts/raw/main/ofl/bebasneue/BebasNeue-Regular.ttf" \
             -o assets/fonts/BebasNeue-Regular.ttf
 
-      # ── 5. Validate required secrets ─────────────────────────
+      # ── 5. Restore viral intel cache (persists 72h across runs) ─
+      - name: Restore viral intel cache
+        uses: actions/cache@v4
+        with:
+          path: data/viral_intel.json
+          key: viral-intel-${{ github.run_id }}
+          restore-keys: |
+            viral-intel-
+
+      # ── 6. Validate required secrets ─────────────────────────
       - name: Validate secrets
         run: |
           MISSING=""
@@ -66,7 +75,7 @@ jobs:
           fi
           echo "All required secrets present."
 
-      # ── 6. Create .env from GitHub Secrets ───────────────────
+      # ── 7. Create .env from GitHub Secrets ───────────────────
       - name: Create .env
         run: |
           printf '%s\n' \
@@ -82,16 +91,17 @@ jobs:
             "BLOTATO_FB_PAGE_ID=${{ secrets.BLOTATO_FB_PAGE_ID }}" \
             "SLACK_BOT_TOKEN=${{ secrets.SLACK_BOT_TOKEN }}" \
             "SLACK_CHANNEL=${{ secrets.SLACK_CHANNEL }}" \
+            "Apify_API_Key=${{ secrets.APIFY_API_KEY }}" \
             "MORNING_POST_TIME=08:00" \
             "EVENING_POST_TIME=19:00" \
             "DRY_RUN=${{ github.event.inputs.dry_run || 'false' }}" \
             > .env
 
-      # ── 7. Run the bot ────────────────────────────────────────
+      # ── 8. Run the bot ────────────────────────────────────────
       - name: Run post cycle
         run: python main.py
 
-      # ── 7. Upload generated slides as artifacts (optional) ────
+      # ── 9. Upload generated slides as artifacts (optional) ────
       - name: Upload slides
         if: always()
         uses: actions/upload-artifact@v4
