@@ -33,6 +33,19 @@ logging.basicConfig(
 log = logging.getLogger(__name__)
 
 
+def _run_viral_scrape():
+    """Refresh competitor viral intel (runs at 6am daily, cached for 3 days)."""
+    try:
+        from modules.viral_scraper import scrape_and_cache
+        intel = scrape_and_cache()
+        topics = intel.get("top_topics", [])
+        hooks  = intel.get("top_hooks", [])
+        log.info("Viral intel refreshed — top topics: %s", ", ".join(topics[:3]) or "none")
+        log.info("Viral hooks loaded: %d", len(hooks))
+    except Exception as exc:
+        log.error("Viral scrape failed (non-fatal): %s", exc)
+
+
 def _run_post():
     """Import and run main.run() — kept as a late import so any crash is isolated."""
     try:
@@ -55,6 +68,15 @@ def main():
     scheduler = BlockingScheduler(timezone="America/New_York")  # Change to your timezone
 
     scheduler.add_job(
+        _run_viral_scrape,
+        CronTrigger(hour=6, minute=0),
+        id="viral_scrape",
+        name="Daily Viral Intel Scrape (06:00)",
+        max_instances=1,
+        misfire_grace_time=600,
+    )
+
+    scheduler.add_job(
         _run_post,
         CronTrigger(hour=morning_h, minute=morning_m),
         id="morning_post",
@@ -75,6 +97,7 @@ def main():
     print(Fore.CYAN + "=" * 60)
     print(Fore.CYAN + "  Smart Content Hub – Scheduler Active")
     print(Fore.CYAN + "=" * 60)
+    print(Fore.MAGENTA + f"  [VI] Viral scrape  -> 06:00 (cached 72h)")
     print(Fore.GREEN + f"  [AM] Morning post  -> {config.MORNING_POST_TIME}")
     print(Fore.GREEN + f"  [PM] Evening post  -> {config.EVENING_POST_TIME}")
     print(Fore.YELLOW + f"\n  Current time       -> {datetime.now().strftime('%H:%M:%S')}")

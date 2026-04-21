@@ -239,10 +239,46 @@ def _from_newsapi(topic: str, keyword: str = "") -> Optional[dict]:
 
 # ── Public API ─────────────────────────────────────────────────────────────
 
+def _viral_topic_order() -> list:
+    """
+    Return topics ordered by what's currently working on competitor accounts.
+    Falls back to config.TOPICS if no intel available.
+    """
+    try:
+        from modules.viral_scraper import load_intel
+        intel = load_intel()
+        viral_topics = intel.get("top_topics", [])
+        if viral_topics:
+            # Map viral topic labels → config topic keys
+            label_map = {
+                "AI tools":     "artificial intelligence",
+                "automation":   "artificial intelligence",
+                "AI agents":    "artificial intelligence",
+                "tech news":    "technology",
+                "science":      "science breakthrough",
+                "geopolitics":  "geopolitics",
+                "wealth/money": "technology",
+            }
+            ordered = []
+            for vt in viral_topics:
+                mapped = label_map.get(vt)
+                if mapped and mapped not in ordered:
+                    ordered.append(mapped)
+            # Append any config topics not already in list
+            for t in config.TOPICS:
+                if t not in ordered:
+                    ordered.append(t)
+            return ordered
+    except Exception as exc:
+        log.debug("Could not load viral intel for topic order: %s", exc)
+    return config.TOPICS
+
+
 def pick_trending_story() -> Optional[dict]:
     """
     Find the most viral story available right now.
     Tries: OpenAI web search → Reddit hot → Google News RSS → NewsAPI.
+    Topic selection is biased toward what's currently viral on competitor accounts.
     """
     # 1. OpenAI web search (live web browsing)
     stories = _openai_viral_hunt()
@@ -260,14 +296,16 @@ def pick_trending_story() -> Optional[dict]:
         log.info("VIRAL (Reddit): %s", story["title"][:80])
         return story
 
-    # 3. Google News RSS → NewsAPI with topic rotation
-    log.info("Falling back to topic rotation")
+    # 3. Google News RSS → NewsAPI biased toward viral topics
+    log.info("Falling back to viral-biased topic rotation")
     counter_file = config.BASE_DIR / "data" / "post_counter.txt"
     try:
         idx = int(counter_file.read_text().strip())
     except Exception:
         idx = 0
-    topic = config.TOPICS[idx % len(config.TOPICS)]
+    topic_order = _viral_topic_order()
+    topic = topic_order[idx % len(topic_order)]
+    log.info("Topic selected (viral-biased): %s", topic)
     story = _from_rss(topic) or _from_newsapi(topic)
     if story:
         mark_headline_used(story["title"])

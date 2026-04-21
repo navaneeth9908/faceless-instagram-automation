@@ -23,6 +23,15 @@ def _get_client() -> OpenAI:
 
 # ── Public API ─────────────────────────────────────────────────────────────
 
+def _load_viral_hooks() -> list:
+    """Load winning hook patterns from viral intel cache."""
+    try:
+        from modules.viral_scraper import load_intel
+        return load_intel().get("top_hooks", [])
+    except Exception:
+        return []
+
+
 def generate_post(story: dict) -> dict:
     """
     Generate full carousel content using GPT-4o.
@@ -30,12 +39,14 @@ def generate_post(story: dict) -> dict:
     """
     log.info("Calling GPT-4o: %s", story["title"][:60])
 
+    viral_hooks = _load_viral_hooks()
+
     response = _get_client().chat.completions.create(
         model="gpt-4o",
         response_format={"type": "json_object"},
         temperature=0.85,
         messages=[
-            {"role": "system", "content": _system_instruction()},
+            {"role": "system", "content": _system_instruction(viral_hooks)},
             {"role": "user",   "content": _user_prompt(story)},
         ],
     )
@@ -49,8 +60,19 @@ def generate_post(story: dict) -> dict:
 
 # ── PROMPT 1: System Instruction ───────────────────────────────────────────
 
-def _system_instruction() -> str:
-    return f"""
+def _system_instruction(viral_hooks: list = None) -> str:
+    viral_hooks = viral_hooks or []
+    hook_section = ""
+    if viral_hooks:
+        formatted = "\n".join(f'  "{h}"' for h in viral_hooks[:5])
+        hook_section = f"""
+=== VIRAL HOOK PATTERNS (from top competitor posts this week) ===
+Study these real hooks that are currently getting high engagement.
+Model your caption hook on these patterns — same energy, same punch:
+{formatted}
+
+"""
+    return f"""{hook_section}
 You are the viral content director for "{config.CHANNEL_NAME}" ({config.CHANNEL_HANDLE}),
 a faceless Instagram page styled like @wealth — bold, punchy, fact-driven.
 

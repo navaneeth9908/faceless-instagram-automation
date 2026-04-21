@@ -47,6 +47,10 @@ GRAPH_API_BASE = f"https://graph.facebook.com/{GRAPH_API_VER}"
 # ── imgbb (free public image hosting — Blotato needs public URLs) ─────────
 IMGBB_API_KEY = os.getenv("IMGBB_API_KEY", "")
 
+# ── Apify (viral competitor scraping) ─────────────────────────────────────
+APIFY_API_KEY        = os.getenv("Apify_API_Key", "")
+COMPETITOR_ACCOUNTS  = ["wealth", "technology", "uncover.ai"]
+
 # ── Blotato (multi-platform posting: Instagram + TikTok + Facebook) ────────
 BLOTATO_API_KEY       = os.getenv("BLOTATO_API_KEY", "")
 BLOTATO_IG_ACCOUNT_ID = os.getenv("BLOTATO_IG_ACCOUNT_ID", "")
