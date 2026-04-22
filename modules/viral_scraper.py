@@ -128,13 +128,18 @@ def _score_post(post: dict) -> float:
 # ── Topic + hook extraction ────────────────────────────────────────────────
 
 _TOPIC_KEYWORDS = {
-    "AI tools":      ["ai tool", "artificial intelligence", "chatgpt", "claude", "gemini", "gpt", "openai"],
+    "AI tools":      ["ai tool", "artificial intelligence", "chatgpt", "claude", "gemini", "gpt", "openai", "anthropic"],
     "automation":    ["automat", "n8n", "zapier", "workflow", "agent", "no-code"],
-    "tech news":     ["tech", "technology", "apple", "google", "microsoft", "launch", "release", "startup"],
-    "AI agents":     ["ai agent", "autonomous agent", "agentic"],
-    "science":       ["science", "research", "study", "discovery", "breakthrough", "nasa", "space"],
-    "geopolitics":   ["war", "sanction", "election", "president", "crisis", "china", "russia", "us policy"],
-    "wealth/money":  ["money", "billion", "wealth", "invest", "stock", "crypto", "bitcoin", "millionaire"],
+    "tech news":     ["spacex", "meta", "microsoft", "amazon", "google", "apple", "tesla", "nvidia", "netflix", "uber",
+                      "samsung", "zuckerberg", "elon musk", "sundar", "satya nadella", "jeff bezos", "jensen huang",
+                      "tech", "technology", "launch", "release", "startup", "iphone", "android", "gaming"],
+    "AI agents":     ["ai agent", "autonomous agent", "agentic", "robotics", "humanoid robot"],
+    "science":       ["science", "research", "study", "discovery", "breakthrough", "nasa", "space", "biology", "physics", "quantum"],
+    "geopolitics":   ["war", "sanction", "election", "president", "crisis", "china", "russia", "us policy", "nato", "ukraine"],
+    "wealth/money":  ["money", "billion", "wealth", "invest", "stock", "crypto", "bitcoin", "millionaire", "luxury", "real estate", "acquisition", "deal", "merger", "ipo"],
+    "viral story":   ["viral", "incredible", "unbelievable", "jaw-dropping", "shocked", "record", "first ever", "never before", "historic"],
+    "history":       ["history", "historical", "decades ago", "years ago", "century", "ancient", "founded", "invented", "origin"],
+    "nature":        ["nature", "animal", "wildlife", "environment", "ocean", "forest", "planet", "earth", "climate", "conservation"],
 }
 
 

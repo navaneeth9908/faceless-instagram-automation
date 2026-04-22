@@ -147,7 +147,17 @@ def _parse_headline(headline: str) -> List[str]:
         re.sub(r'\{([^}]+)\}', r'\1', ln).strip().upper()
         for ln in raw.split("\n") if ln.strip()
     ]
-    return lines[:4]
+    # GPT sometimes merges "SWIPE >" onto the last content line — split it off
+    fixed = []
+    for ln in lines:
+        if ln.endswith("SWIPE >") and len(ln) > len("SWIPE >"):
+            before = ln[: -len("SWIPE >")].strip()
+            if before:
+                fixed.append(before)
+            fixed.append("SWIPE >")
+        else:
+            fixed.append(ln)
+    return fixed[:4]
 
 
 # ── Image fetching ────────────────────────────────────────────────────────────
@@ -161,7 +171,10 @@ def _fetch_dalle3(query: str, topic: str) -> Optional[bytes]:
         prompt = (
             f"Dramatic editorial composite photo: {query}. Topic: {topic}. "
             "Style: cinematic, high-contrast, dark moody lighting, photorealistic, "
-            "news magazine cover quality. No text, no watermarks. Square format."
+            "news magazine cover quality. Square format. "
+            "CRITICAL: absolutely NO text, NO letters, NO words, NO numbers, "
+            "NO signs, NO posters, NO banners, NO captions, NO watermarks, "
+            "NO written content of any kind anywhere in the image."
         )
         resp = client.images.generate(
             model="dall-e-3", prompt=prompt,
@@ -296,7 +309,12 @@ def _build_cover(slide: dict, topic: str, img: Image.Image) -> Image.Image:
     topic_font  = _oswald(26)
     footer_font = _oswald(40)
 
-    lines  = _parse_headline(slide["headline"])
+    lines = _parse_headline(slide["headline"])
+    # Always end cover with SWIPE > on its own line
+    if not lines or lines[-1] != "SWIPE >":
+        lines = [ln for ln in lines if ln != "SWIPE >"]  # remove if buried mid-line
+        lines.append("SWIPE >")
+    lines = lines[:4]
     h_font = _fit_font(lines, _anton, max_size=160, max_w=W - 60)
 
     # HUD strip (solid black bar at top)
@@ -344,12 +362,12 @@ def _build_content(slide: dict, img: Image.Image,
     draw.text((W - bw - 20, 18), BRAND_TEXT, font=brand_font, fill=WHITE)
 
     # Panel content
-    h_font    = _anton(108)
-    body_font = _oswald(34)
+    body_font = _oswald(32)
     pad       = 44
     y         = PHOTO_SPLIT + 36
 
-    lines = _parse_headline(slide["headline"])
+    lines  = _parse_headline(slide["headline"])
+    h_font = _fit_font(lines, _anton, max_size=108, max_w=W - pad * 2)
     y = _left_split_block(draw, lines, h_font, pad, y, line_gap=10)
 
     y += 12
@@ -358,7 +376,8 @@ def _build_content(slide: dict, img: Image.Image,
 
     body = slide.get("body", "").strip()
     if body:
-        for line in _wrap_body(body, body_font, W - pad * 2)[:4]:
+        max_lines = min(6, (H - 60 - y) // (body_font.size + 7))
+        for line in _wrap_body(body, body_font, W - pad * 2)[:max_lines]:
             draw.text((pad, y), line, font=body_font, fill=WHITE)
             y += body_font.size + 7
 

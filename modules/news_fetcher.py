@@ -24,28 +24,79 @@ from modules.logger import is_headline_used, mark_headline_used
 log = logging.getLogger(__name__)
 
 VIRAL_SUBREDDITS = [
-    ("worldnews",       "geopolitics"),
-    ("technology",      "technology"),
-    ("singularity",     "artificial intelligence"),
-    ("artificial",      "artificial intelligence"),
-    ("science",         "science"),
-    ("news",            "geopolitics"),
-    ("MachineLearning", "artificial intelligence"),
-    ("space",           "science"),
+    # World & politics
+    ("worldnews",           "geopolitics"),
+    ("news",                "viral story"),
+    # Tech & companies
+    ("technology",          "technology"),
+    ("tech",                "technology"),
+    ("apple",               "big tech"),
+    ("google",              "big tech"),
+    ("microsoft",           "big tech"),
+    ("Amazon",              "big tech"),
+    ("spacex",              "big tech"),
+    ("teslamotors",         "big tech"),
+    ("nvidia",              "big tech"),
+    ("meta",                "big tech"),
+    ("netflix",             "big tech"),
+    ("OpenAI",              "artificial intelligence"),
+    # AI
+    ("singularity",         "artificial intelligence"),
+    ("artificial",          "artificial intelligence"),
+    ("MachineLearning",     "artificial intelligence"),
+    ("Futurology",          "artificial intelligence"),
+    # Science & space
+    ("science",             "science breakthrough"),
+    ("space",               "science breakthrough"),
+    ("SpaceXLounge",        "big tech"),
+    # Viral & curiosity
+    ("Unexpected",          "viral story"),
+    ("interestingasfuck",   "viral story"),
+    ("todayilearned",       "history and facts"),
+    ("History",             "history and facts"),
+    # Money & wealth
+    ("economics",           "wealth and money"),
+    ("investing",           "wealth and money"),
+    ("wallstreetbets",      "wealth and money"),
+    ("stocks",              "wealth and money"),
+    # Nature
+    ("NatureIsFuckingLit",  "nature and environment"),
 ]
 
+# Company-specific RSS search terms
+_COMPANY_TERMS = (
+    "SpaceX OR Meta OR Microsoft OR Amazon OR Google OR Apple OR Tesla OR Nvidia "
+    "OR OpenAI OR Anthropic OR Netflix OR Uber OR Samsung OR Twitter OR xAI"
+)
+
 RSS_QUERIES = {
-    "artificial intelligence": "artificial intelligence AI ChatGPT OpenAI",
-    "technology":              "technology innovation breakthrough",
-    "geopolitics":             "geopolitics world news crisis",
-    "science":                 "science discovery research breakthrough",
+    "artificial intelligence": "artificial intelligence AI ChatGPT OpenAI Claude Gemini Anthropic",
+    "technology":              f"technology innovation {_COMPANY_TERMS}",
+    "big tech":                _COMPANY_TERMS,
+    "geopolitics":             "geopolitics world news crisis sanctions war election",
+    "science breakthrough":    "science discovery research breakthrough NASA space quantum",
+    "wealth and money":        "billion dollar deal merger acquisition luxury wealth IPO",
+    "viral story":             "viral shocking record breaking first ever historic",
+    "history and facts":       "history historical fact discovery origin ancient",
+    "nature and environment":  "wildlife nature discovery environment ocean conservation",
 }
 
+_COMPANY_NEWSAPI = (
+    "SpaceX OR Meta OR Microsoft OR Amazon OR Google OR Apple OR Tesla OR Nvidia "
+    "OR OpenAI OR Anthropic OR Netflix OR Uber OR Samsung OR Elon Musk OR Mark Zuckerberg "
+    "OR Sundar Pichai OR Satya Nadella OR Jeff Bezos OR Jensen Huang"
+)
+
 NEWSAPI_QUERIES = {
-    "artificial intelligence": "artificial intelligence OR ChatGPT OR LLM OR OpenAI",
-    "technology":              "technology OR startup OR innovation OR Apple OR Google",
-    "geopolitics":             "geopolitics OR international OR war OR sanctions OR diplomacy",
-    "science":                 "science breakthrough OR discovery OR research OR NASA",
+    "artificial intelligence": "artificial intelligence OR ChatGPT OR LLM OR OpenAI OR Claude OR Gemini OR Anthropic",
+    "technology":              f"technology OR startup OR innovation OR {_COMPANY_NEWSAPI}",
+    "big tech":                _COMPANY_NEWSAPI,
+    "geopolitics":             "geopolitics OR international OR war OR sanctions OR diplomacy OR election",
+    "science breakthrough":    "science breakthrough OR discovery OR research OR NASA OR quantum OR space",
+    "wealth and money":        "billion OR acquisition OR merger OR IPO OR luxury OR wealth OR investment",
+    "viral story":             "viral OR shocking OR record OR historic OR first ever",
+    "history and facts":       "history OR historical OR century OR origin OR founded OR ancient",
+    "nature and environment":  "wildlife OR nature OR environment OR ocean OR conservation OR climate",
 }
 
 
@@ -61,8 +112,13 @@ def _openai_viral_hunt() -> List[dict]:
 
         prompt = (
             "Search the web right now and find the 5 most viral, shocking, and widely-discussed "
-            "news stories happening TODAY globally. Prioritise: major AI breakthroughs, tech launches, "
-            "geopolitical crises, scientific discoveries, and anything going massively viral on social media. "
+            "news stories happening TODAY. Prioritise in this order: "
+            "(1) Breaking news from top tech companies — SpaceX, Meta, Google, Microsoft, Amazon, Apple, "
+            "Tesla, Nvidia, OpenAI, Anthropic, Netflix, Uber, Samsung, xAI; "
+            "(2) Major AI breakthroughs or product launches; "
+            "(3) Geopolitical crises or shocking world events; "
+            "(4) Scientific discoveries; "
+            "(5) Anything going massively viral on social media with millions of reactions. "
             "Return ONLY a JSON array (no markdown, no fences) with these fields:\n"
             '[{"title":"exact headline","summary":"2-3 sentences with specific facts numbers names",'
             '"source":"outlet name","url":"article URL",'
@@ -254,10 +310,13 @@ def _viral_topic_order() -> list:
                 "AI tools":     "artificial intelligence",
                 "automation":   "artificial intelligence",
                 "AI agents":    "artificial intelligence",
-                "tech news":    "technology",
+                "tech news":    "big tech",
                 "science":      "science breakthrough",
                 "geopolitics":  "geopolitics",
-                "wealth/money": "technology",
+                "wealth/money": "wealth and money",
+                "viral story":  "viral story",
+                "history":      "history and facts",
+                "nature":       "nature and environment",
             }
             ordered = []
             for vt in viral_topics:

@@ -49,7 +49,7 @@ IMGBB_API_KEY = os.getenv("IMGBB_API_KEY", "")
 
 # ── Apify (viral competitor scraping) ─────────────────────────────────────
 APIFY_API_KEY        = os.getenv("Apify_API_Key", "")
-COMPETITOR_ACCOUNTS  = ["wealth", "technology", "uncover.ai"]
+COMPETITOR_ACCOUNTS  = ["wealth", "technology", "uncover.ai", "futuretech"]
 
 # ── Blotato (multi-platform posting: Instagram + TikTok + Facebook) ────────
 BLOTATO_API_KEY       = os.getenv("BLOTATO_API_KEY", "")
@@ -74,11 +74,17 @@ SLIDES_PER_POST = 7
 # ── Topic Rotation ─────────────────────────────────────────────────────────
 TOPICS = [
     "artificial intelligence",
+    "big tech",
+    "technology",
+    "wealth and money",
     "geopolitics",
-    "technology",
     "science breakthrough",
+    "viral story",
+    "big tech",
     "artificial intelligence",
-    "technology",
+    "history and facts",
+    "nature and environment",
+    "big tech",
 ]
 
 RSS_LANGUAGE = "en-US"
@@ -119,6 +125,38 @@ TOPIC_THEMES = {
         "badge_text": "SCIENCE",
         "emoji":      "🔬",
     },
+    "wealth": {
+        "bg_top":     (20, 16,   0),
+        "bg_bottom":  (10,  8,   0),
+        "accent":     (255, 215,  0),
+        "badge_bg":   (160, 120,  0),
+        "badge_text": "WEALTH",
+        "emoji":      "💰",
+    },
+    "history": {
+        "bg_top":     (18,  8,   4),
+        "bg_bottom":  (8,   3,   0),
+        "accent":     (210, 140,  60),
+        "badge_bg":   (130,  70,  20),
+        "badge_text": "HISTORY",
+        "emoji":      "📜",
+    },
+    "nature": {
+        "bg_top":     (4,  18,   8),
+        "bg_bottom":  (0,   8,   4),
+        "accent":     (80, 220,  80),
+        "badge_bg":   (20, 130,  40),
+        "badge_text": "NATURE",
+        "emoji":      "🌿",
+    },
+    "big tech": {
+        "bg_top":     (5,   5,  18),
+        "bg_bottom":  (0,   2,  10),
+        "accent":     (255, 255,   0),
+        "badge_bg":   (30,  30, 180),
+        "badge_text": "BIG TECH",
+        "emoji":      "🏢",
+    },
     "default": {
         "bg_top":     (10, 10,  20),
         "bg_bottom":  (4,   4,  12),
@@ -134,6 +172,17 @@ def get_theme(topic: str) -> dict:
     for key, theme in TOPIC_THEMES.items():
         if key in topic_lower:
             return theme
+    # Broader fallback matches for new topic names
+    if "big tech" in topic_lower or "tech" in topic_lower:
+        return TOPIC_THEMES["big tech"]
+    if "wealth" in topic_lower or "money" in topic_lower:
+        return TOPIC_THEMES["wealth"]
+    if "history" in topic_lower or "facts" in topic_lower:
+        return TOPIC_THEMES["history"]
+    if "nature" in topic_lower or "environment" in topic_lower or "wildlife" in topic_lower:
+        return TOPIC_THEMES["nature"]
+    if "viral" in topic_lower:
+        return TOPIC_THEMES["default"]
     return TOPIC_THEMES["default"]
 
 # ── Flags ──────────────────────────────────────────────────────────────────
