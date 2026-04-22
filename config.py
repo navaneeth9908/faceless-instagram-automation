@@ -68,7 +68,7 @@ EVENING_POST_TIME = os.getenv("EVENING_POST_TIME", "19:00")
 
 # ── Channel Branding ───────────────────────────────────────────────────────
 CHANNEL_NAME   = "Smart Content Hub"
-CHANNEL_HANDLE = "@smartcontenthub"
+CHANNEL_HANDLE = "@smart.contenthub"
 SLIDES_PER_POST = 7
 
 # ── Topic Rotation ─────────────────────────────────────────────────────────

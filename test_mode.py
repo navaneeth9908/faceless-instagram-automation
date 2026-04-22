@@ -93,7 +93,7 @@ MOCK_STORIES = {
                 {
                     "category":           "FOLLOW US",
                     "headline":           "FOLLOW FOR\n{DAILY AI}\nAND TECH NEWS",
-                    "body":               "Follow @smartcontenthub for daily AI, tech and world news. Save this post. Share it with someone who needs to know.",
+                    "body":               "Follow @smart.contenthub for daily AI, tech and world news. Save this post. Share it with someone who needs to know.",
                     "image_search_query": "futuristic city skyline neon lights night",
                 },
             ],
@@ -154,7 +154,7 @@ MOCK_STORIES = {
                 {
                     "category":           "FOLLOW US",
                     "headline":           "FOLLOW FOR\n{DAILY TECH}\nNEWS",
-                    "body":               "Follow @smartcontenthub for daily AI, tech and world news. Save this post.",
+                    "body":               "Follow @smart.contenthub for daily AI, tech and world news. Save this post.",
                     "image_search_query": "sunset highway road electric car clean energy",
                 },
             ],
@@ -215,7 +215,7 @@ MOCK_STORIES = {
                 {
                     "category":           "FOLLOW US",
                     "headline":           "FOLLOW FOR\n{WORLD NEWS}\nDAILY",
-                    "body":               "Follow @smartcontenthub for daily AI, tech and world news. Share this with someone interested in global affairs.",
+                    "body":               "Follow @smart.contenthub for daily AI, tech and world news. Share this with someone interested in global affairs.",
                     "image_search_query": "globe earth night city lights aerial view",
                 },
             ],

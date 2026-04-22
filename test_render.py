@@ -48,7 +48,7 @@ SAMPLE_POST = {
         {
             "headline": "FOLLOW FOR DAILY AI & TECH INSIGHTS",
             "body": (
-                "Follow @smartcontenthub for the latest in AI, tech & world news every day. "
+                "Follow @smart.contenthub for the latest in AI, tech & world news every day. "
                 "Save this post to come back to it later. "
                 "Share it with someone who needs to know this."
             ),
