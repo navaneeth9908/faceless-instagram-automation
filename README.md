@@ -1,14 +1,19 @@
-# Smart Content Hub 🚀
-**Fully automated faceless Instagram carousel bot — posts twice daily with zero manual work.**
+# Smart Content Hub
+**Fully automated faceless content bot — posts 7-slide carousels twice daily to Instagram, TikTok, and Facebook with zero manual work.**
+
+Channel: [@smart.contenthub](https://instagram.com/smart.contenthub)
 
 ---
 
 ## What it does
-1. **Fetches** trending news from Google News RSS + NewsAPI (AI, tech, geopolitics)
-2. **Generates** 5-slide carousel scripts with GPT-4o-mini (viral, bold, engaging)
-3. **Renders** cinematic 1080×1080 carousel images with Pillow
-4. **Posts** to Instagram automatically via instagrapi
-5. **Schedules** itself at 8 AM & 7 PM every day
+
+1. **Scrapes viral intel** — Apify pulls top posts from 12 competitor accounts every 3 days (cached)
+2. **Fetches trending news** — Google News RSS + NewsAPI across AI, tech, geopolitics, wealth, and more
+3. **Generates content** — Google Gemini writes 7-slide carousel scripts with viral hooks injected from competitor data
+4. **Renders slides** — Pillow builds cinematic 1080×1080 images with topic-matched colour themes
+5. **Posts everywhere** — Blotato publishes carousels to Instagram + TikTok + Facebook simultaneously
+6. **Notifies via Slack** — sends post preview + platform links after every successful cycle
+7. **Schedules itself** — APScheduler fires at 8 AM and 7 PM daily
 
 ---
 
@@ -22,70 +27,133 @@ Download from [python.org](https://python.org)
 pip install -r requirements.txt
 ```
 
-### 3. Run setup (once)
+### 3. Configure credentials
 ```bash
-python setup.py
+cp .env.example .env
 ```
+Then fill in `.env` (see [API Keys](#api-keys) below).
 
-### 4. Fill in your credentials
-Edit the `.env` file that was created:
-```
-INSTAGRAM_USERNAME=your_username
-INSTAGRAM_PASSWORD=your_password
-OPENAI_API_KEY=sk-...
-NEWS_API_KEY=your_key        ← optional but recommended (free at newsapi.org)
-```
-
-### 5. Test with dry run (no actual posting)
+### 4. Test with dry run (no actual posting)
 ```bash
 python main.py --dry-run
 ```
-Check the `output/` folder for your generated carousel images.
+Check the `output/` folder for generated carousel images.
 
-### 6. Start the bot!
+### 5. Run one cycle manually
+```bash
+python main.py
+```
+
+### 6. Start the scheduler (twice-daily automation)
 ```bash
 python scheduler.py
 ```
-Keep this window open. It will post at **8:00 AM** and **7:00 PM** automatically.
+Keep this running. Posts at **8:00 AM** and **7:00 PM** daily.
+
+---
+
+## API Keys
+
+| Variable | Service | Cost | Where to get |
+|----------|---------|------|-------------|
+| `GEMINI_API_KEY` | Google Gemini (AI content) | Free | [aistudio.google.com](https://aistudio.google.com/app/apikey) |
+| `NEWS_API_KEY` | NewsAPI | Free (100 req/day) | [newsapi.org/register](https://newsapi.org/register) |
+| `UNSPLASH_ACCESS_KEY` | Unsplash photos | Free | [unsplash.com/developers](https://unsplash.com/developers) |
+| `PEXELS_API_KEY` | Pexels photos | Free | [pexels.com/api](https://www.pexels.com/api/) |
+| `IMGBB_API_KEY` | imgbb (public image hosting) | Free | [api.imgbb.com](https://api.imgbb.com) |
+| `APIFY_API_KEY` | Apify (competitor scraping) | Free tier available | [apify.com](https://apify.com) |
+| `BLOTATO_API_KEY` | Blotato (multi-platform posting) | Paid | [blotato.com](https://blotato.com) |
+| `BLOTATO_IG_ACCOUNT_ID` | Blotato Instagram account ID | — | Run `python get_blotato_accounts.py` |
+| `BLOTATO_TT_ACCOUNT_ID` | Blotato TikTok account ID | — | Run `python get_blotato_accounts.py` |
+| `BLOTATO_FB_ACCOUNT_ID` | Blotato Facebook account ID | — | Run `python get_blotato_accounts.py` |
+| `BLOTATO_FB_PAGE_ID` | Blotato Facebook page ID | — | Run `python get_blotato_accounts.py` |
+| `SLACK_BOT_TOKEN` | Slack notifications | Free | [api.slack.com/apps](https://api.slack.com/apps) |
+| `SLACK_CHANNEL` | Slack channel name | — | e.g. `#smart-content-hub` |
+
+> **Optional:** `APITEMPLATE_API_KEY` enables HTML-template-based slide rendering as an alternative to Pillow. Not required for basic use.
 
 ---
 
 ## Folder Structure
+
 ```
-├── main.py              # Run one post cycle manually
-├── scheduler.py         # Twice-daily automation
-├── config.py            # All settings
-├── setup.py             # One-time setup
-├── .env                 # Your secrets (never commit this!)
+├── main.py                    # Run one post cycle manually
+├── scheduler.py               # Twice-daily automation (APScheduler)
+├── config.py                  # All settings and topic themes
+├── get_blotato_accounts.py    # Helper: find your Blotato account IDs
+├── test_mode.py               # Integration test without posting
+├── test_render.py             # Render test images locally
+├── .env                       # Your secrets (never commit this!)
+├── .env.example               # Template — copy to .env
 ├── modules/
-│   ├── news_fetcher.py      # Google News + NewsAPI
-│   ├── content_generator.py # OpenAI GPT-4o-mini
-│   ├── image_renderer.py    # Pillow carousel renderer
-│   ├── instagram_poster.py  # instagrapi uploader
-│   └── logger.py            # SQLite post tracker
+│   ├── news_fetcher.py        # Google News RSS + NewsAPI story picker
+│   ├── viral_scraper.py       # Apify competitor scraping (3-day cache)
+│   ├── content_generator.py   # Google Gemini script generator
+│   ├── image_renderer.py      # Pillow carousel renderer
+│   ├── apitemplate_renderer.py# APITemplate.io renderer (alternative)
+│   ├── blotato_poster.py      # Blotato multi-platform uploader
+│   ├── instagram_poster.py    # imgbb uploader (used by Blotato flow)
+│   ├── slack_notifier.py      # Slack post + error notifications
+│   └── logger.py              # SQLite post history tracker
 ├── assets/
-│   ├── fonts/           # Bebas Neue (auto-downloaded)
-│   └── backgrounds/     # Optional background images
-├── output/              # Generated carousel images
+│   └── fonts/                 # Fonts for slide rendering
+├── output/                    # Generated carousel images (per-cycle folders)
 └── data/
-    ├── posts.db         # Post history (SQLite)
-    └── run.log          # Full logs
+    ├── posts.db               # Post history (SQLite)
+    ├── viral_intel.json       # Cached competitor scrape (refreshed every 3 days)
+    ├── run.log                # Main cycle logs
+    └── scheduler.log          # Scheduler logs
 ```
 
 ---
 
-## API Keys You Need
+## Configuration
 
-| Key | Where to get | Cost |
-|-----|-------------|------|
-| `OPENAI_API_KEY` | [platform.openai.com](https://platform.openai.com/api-keys) | ~$0.002/post |
-| `NEWS_API_KEY` | [newsapi.org/register](https://newsapi.org/register) | Free (100 req/day) |
-| Instagram | Just your username + password | Free |
+All settings live in [config.py](config.py).
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `TOPICS` | 24 topics | News categories to rotate through |
+| `MORNING_POST_TIME` | `08:00` | First daily post time |
+| `EVENING_POST_TIME` | `19:00` | Second daily post time |
+| `SLIDES_PER_POST` | `7` | Slides per carousel |
+| `CHANNEL_NAME` | `Smart Content Hub` | Branding shown on slides |
+| `CHANNEL_HANDLE` | `@smart.contenthub` | Handle shown on slides |
+| `COMPETITOR_ACCOUNTS` | 12 accounts | Apify scrape targets for viral intel |
+| `TOPIC_THEMES` | 8 themes | Per-topic colour palettes for slides |
+| `DRY_RUN` | `false` | Set `true` to generate without posting |
 
 ---
 
-## Running 24/7 on Windows (Recommended)
-Use **Windows Task Scheduler** to auto-start `scheduler.py` when your PC boots:
+## Pipeline Flow
+
+```
+Google Trends + NewsAPI
+        │
+        ▼
+  pick_trending_story()
+        │
+        ▼
+  load_intel()  ← Apify viral cache (refreshed every 3 days)
+        │
+        ▼
+  generate_post()  ← Gemini injects viral hooks from intel
+        │
+        ▼
+  render_carousel()  ← Pillow → 7 × 1080×1080 images
+        │
+        ▼
+  post_all_platforms()  ← Blotato → Instagram + TikTok + Facebook
+        │
+        ▼
+  send_post_notification()  ← Slack
+```
+
+---
+
+## Running 24/7 on Windows
+
+Use **Windows Task Scheduler** to auto-start `scheduler.py` on boot:
 
 1. Open Task Scheduler → Create Basic Task
 2. Trigger: **When the computer starts**
@@ -96,27 +164,30 @@ Use **Windows Task Scheduler** to auto-start `scheduler.py` when your PC boots:
 
 ---
 
-## Customise Your Bot
-
-Edit `config.py` to change:
-- **Topics**: Add or remove news categories
-- **Post times**: `MORNING_POST_TIME` / `EVENING_POST_TIME`
-- **Colour themes**: `TOPIC_THEMES` dict
-- **Channel name**: `CHANNEL_NAME` / `CHANNEL_HANDLE`
-- **Slides per post**: `SLIDES_PER_POST`
-
----
-
 ## Troubleshooting
 
 | Problem | Fix |
 |---------|-----|
-| Instagram login fails | Check username/password in `.env`; disable 2FA or enter code when prompted |
-| No stories found | Check your internet; add `NEWS_API_KEY` for more sources |
-| Images look wrong | Run `python main.py --dry-run` and check `output/` folder |
-| Scheduler doesn't fire | Make sure `python scheduler.py` is running and PC isn't sleeping |
+| No story found | Check internet; add `NEWS_API_KEY` for more sources |
+| Gemini errors | Verify `GEMINI_API_KEY` in `.env` |
+| Images look wrong | Run `python test_render.py` and check `output/` folder |
+| Blotato posting fails | Run `python get_blotato_accounts.py` to verify account IDs |
+| Slack not notifying | Check `SLACK_BOT_TOKEN` has `chat:write` scope and is in the channel |
+| Viral intel stale | Delete `data/viral_intel.json` to force a fresh Apify scrape |
+| Scheduler not firing | Ensure `scheduler.py` is running and PC is not sleeping |
 
 ---
 
 ## Cost Estimate
-~$0.12/month using GPT-4o-mini at 60 posts/month (2/day × 30 days).
+
+| Service | Cost |
+|---------|------|
+| Google Gemini | Free |
+| NewsAPI | Free (100 req/day) |
+| Unsplash / Pexels | Free |
+| imgbb | Free |
+| Apify | Free tier (scrapes competitor accounts every 3 days) |
+| Blotato | Paid subscription |
+| Slack | Free |
+
+**Total API cost: ~$0/month** (excluding Blotato subscription).

@@ -10,24 +10,24 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # ── Paths ──────────────────────────────────────────────────────────────────
-BASE_DIR   = Path(__file__).parent
+BASE_DIR = Path(__file__).parent
 ASSETS_DIR = BASE_DIR / "assets"
-FONTS_DIR  = ASSETS_DIR / "fonts"
+FONTS_DIR = ASSETS_DIR / "fonts"
 OUTPUT_DIR = BASE_DIR / "output"
-DB_PATH    = BASE_DIR / "data" / "posts.db"
+DB_PATH = BASE_DIR / "data" / "posts.db"
 
 for d in [ASSETS_DIR, FONTS_DIR, OUTPUT_DIR, DB_PATH.parent]:
     d.mkdir(parents=True, exist_ok=True)
 
 # ── OpenAI (content generation + DALL-E 3 images) ─────────────────────────
-OPENAI_API_KEY    = os.getenv("OPENAI_API_KEY", "")
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_TEXT_MODEL = "gpt-4o"
 
 # ── APITemplate.io (slide rendering via HTML templates) ────────────────────
-APITEMPLATE_API_KEY  = os.getenv("APITEMPLATE_API_KEY", "")
-APITEMPLATE_HOOK     = "06477b231f144160"   # SCH-01-Hook    (slide 1)
-APITEMPLATE_CONTENT  = "55177b231f1b3ec4"   # SCH-02-Content (slides 2-6)
-APITEMPLATE_CTA      = "65e77b231f135d82"   # SCH-03-CTA     (slide 7)
+APITEMPLATE_API_KEY = os.getenv("APITEMPLATE_API_KEY", "")
+APITEMPLATE_HOOK = "06477b231f144160"  # SCH-01-Hook    (slide 1)
+APITEMPLATE_CONTENT = "55177b231f1b3ec4"  # SCH-02-Content (slides 2-6)
+APITEMPLATE_CTA = "65e77b231f135d82"  # SCH-03-CTA     (slide 7)
 
 # ── News APIs ──────────────────────────────────────────────────────────────
 NEWS_API_KEY = os.getenv("NEWS_API_KEY", "")
@@ -39,35 +39,49 @@ PEXELS_API_KEY = os.getenv("PEXELS_API_KEY", "")
 UNSPLASH_ACCESS_KEY = os.getenv("UNSPLASH_ACCESS_KEY", "")
 
 # ── Instagram Graph API ────────────────────────────────────────────────────
-IG_ACCOUNT_ID  = os.getenv("IG_ACCOUNT_ID", "")
+IG_ACCOUNT_ID = os.getenv("IG_ACCOUNT_ID", "")
 IG_ACCESS_TOKEN = os.getenv("IG_ACCESS_TOKEN", "")
-GRAPH_API_VER  = "v20.0"
+GRAPH_API_VER = "v20.0"
 GRAPH_API_BASE = f"https://graph.facebook.com/{GRAPH_API_VER}"
 
 # ── imgbb (free public image hosting — Blotato needs public URLs) ─────────
 IMGBB_API_KEY = os.getenv("IMGBB_API_KEY", "")
 
 # ── Apify (viral competitor scraping) ─────────────────────────────────────
-APIFY_API_KEY        = os.getenv("Apify_API_Key", "")
-COMPETITOR_ACCOUNTS  = ["wealth", "technology", "uncover.ai", "futuretech"]
+APIFY_API_KEY = os.getenv("Apify_API_Key", "")
+COMPETITOR_ACCOUNTS = [
+    "wealth",
+    "technology",
+    "uncover.ai",
+    "futuretech",
+    "garyvee",
+    "elonmusk",
+    "techcrunch",
+    "wired",
+    "theverge",
+    "nasa",
+    "therundownai",
+    "theincomet",
+    "marketingmaverick.in",
+]
 
 # ── Blotato (multi-platform posting: Instagram + TikTok + Facebook) ────────
-BLOTATO_API_KEY       = os.getenv("BLOTATO_API_KEY", "")
+BLOTATO_API_KEY = os.getenv("BLOTATO_API_KEY", "")
 BLOTATO_IG_ACCOUNT_ID = os.getenv("BLOTATO_IG_ACCOUNT_ID", "")
 BLOTATO_TT_ACCOUNT_ID = os.getenv("BLOTATO_TT_ACCOUNT_ID", "")
 BLOTATO_FB_ACCOUNT_ID = os.getenv("BLOTATO_FB_ACCOUNT_ID", "")
-BLOTATO_FB_PAGE_ID    = os.getenv("BLOTATO_FB_PAGE_ID", "")
+BLOTATO_FB_PAGE_ID = os.getenv("BLOTATO_FB_PAGE_ID", "")
 
 # ── Slack Notifications ────────────────────────────────────────────────────
 SLACK_BOT_TOKEN = os.getenv("SLACK_BOT_TOKEN", "")
-SLACK_CHANNEL   = os.getenv("SLACK_CHANNEL", "#smart-content-hub")
+SLACK_CHANNEL = os.getenv("SLACK_CHANNEL", "#smart-content-hub")
 
 # ── Schedule ───────────────────────────────────────────────────────────────
 MORNING_POST_TIME = os.getenv("MORNING_POST_TIME", "08:00")
 EVENING_POST_TIME = os.getenv("EVENING_POST_TIME", "19:00")
 
 # ── Channel Branding ───────────────────────────────────────────────────────
-CHANNEL_NAME   = "Smart Content Hub"
+CHANNEL_NAME = "Smart Content Hub"
 CHANNEL_HANDLE = "@smart.contenthub"
 SLIDES_PER_POST = 7
 
@@ -85,6 +99,24 @@ TOPICS = [
     "history and facts",
     "nature and environment",
     "big tech",
+    "Apple",
+    "Google",
+    "Microsoft",
+    "Tesla",
+    "Amazon",
+    "Meta",
+    "Netflix",
+    "Spotify",
+    "Uber",
+    "USA",
+    "Trump",
+    "government",
+    "india",
+    "china",
+    "space",
+    "claude",
+    "chatgpt",
+    "perplexity",
 ]
 
 RSS_LANGUAGE = "en-US"
@@ -94,78 +126,79 @@ IMAGE_SIZE = (1080, 1080)
 
 TOPIC_THEMES = {
     "artificial intelligence": {
-        "bg_top":     (4,   4,  30),
-        "bg_bottom":  (10,  2,  45),
-        "accent":     (0,  200, 255),
-        "badge_bg":   (0,  120, 230),
+        "bg_top": (4, 4, 30),
+        "bg_bottom": (10, 2, 45),
+        "accent": (0, 200, 255),
+        "badge_bg": (0, 120, 230),
         "badge_text": "AI",
-        "emoji":      "🤖",
+        "emoji": "🤖",
     },
     "technology": {
-        "bg_top":     (3,  15,  25),
-        "bg_bottom":  (0,   8,  20),
-        "accent":     (0,  220, 180),
-        "badge_bg":   (0,  100, 190),
+        "bg_top": (3, 15, 25),
+        "bg_bottom": (0, 8, 20),
+        "accent": (0, 220, 180),
+        "badge_bg": (0, 100, 190),
         "badge_text": "TECHNOLOGY",
-        "emoji":      "💻",
+        "emoji": "💻",
     },
     "geopolitics": {
-        "bg_top":     (20,  8,   5),
-        "bg_bottom":  (10,  3,   0),
-        "accent":     (255, 180,  0),
-        "badge_bg":   (180,  60,  0),
+        "bg_top": (20, 8, 5),
+        "bg_bottom": (10, 3, 0),
+        "accent": (255, 180, 0),
+        "badge_bg": (180, 60, 0),
         "badge_text": "WORLD NEWS",
-        "emoji":      "🌍",
+        "emoji": "🌍",
     },
     "science": {
-        "bg_top":     (4,  20,  14),
-        "bg_bottom":  (0,  10,   8),
-        "accent":     (0,  255, 140),
-        "badge_bg":   (0,  140,  70),
+        "bg_top": (4, 20, 14),
+        "bg_bottom": (0, 10, 8),
+        "accent": (0, 255, 140),
+        "badge_bg": (0, 140, 70),
         "badge_text": "SCIENCE",
-        "emoji":      "🔬",
+        "emoji": "🔬",
     },
     "wealth": {
-        "bg_top":     (20, 16,   0),
-        "bg_bottom":  (10,  8,   0),
-        "accent":     (255, 215,  0),
-        "badge_bg":   (160, 120,  0),
+        "bg_top": (20, 16, 0),
+        "bg_bottom": (10, 8, 0),
+        "accent": (255, 215, 0),
+        "badge_bg": (160, 120, 0),
         "badge_text": "WEALTH",
-        "emoji":      "💰",
+        "emoji": "💰",
     },
     "history": {
-        "bg_top":     (18,  8,   4),
-        "bg_bottom":  (8,   3,   0),
-        "accent":     (210, 140,  60),
-        "badge_bg":   (130,  70,  20),
+        "bg_top": (18, 8, 4),
+        "bg_bottom": (8, 3, 0),
+        "accent": (210, 140, 60),
+        "badge_bg": (130, 70, 20),
         "badge_text": "HISTORY",
-        "emoji":      "📜",
+        "emoji": "📜",
     },
     "nature": {
-        "bg_top":     (4,  18,   8),
-        "bg_bottom":  (0,   8,   4),
-        "accent":     (80, 220,  80),
-        "badge_bg":   (20, 130,  40),
+        "bg_top": (4, 18, 8),
+        "bg_bottom": (0, 8, 4),
+        "accent": (80, 220, 80),
+        "badge_bg": (20, 130, 40),
         "badge_text": "NATURE",
-        "emoji":      "🌿",
+        "emoji": "🌿",
     },
     "big tech": {
-        "bg_top":     (5,   5,  18),
-        "bg_bottom":  (0,   2,  10),
-        "accent":     (255, 255,   0),
-        "badge_bg":   (30,  30, 180),
+        "bg_top": (5, 5, 18),
+        "bg_bottom": (0, 2, 10),
+        "accent": (255, 255, 0),
+        "badge_bg": (30, 30, 180),
         "badge_text": "BIG TECH",
-        "emoji":      "🏢",
+        "emoji": "🏢",
     },
     "default": {
-        "bg_top":     (10, 10,  20),
-        "bg_bottom":  (4,   4,  12),
-        "accent":     (180,  0, 255),
-        "badge_bg":   (100,  0, 200),
+        "bg_top": (10, 10, 20),
+        "bg_bottom": (4, 4, 12),
+        "accent": (180, 0, 255),
+        "badge_bg": (100, 0, 200),
         "badge_text": "TRENDING",
-        "emoji":      "🔥",
+        "emoji": "🔥",
     },
 }
+
 
 def get_theme(topic: str) -> dict:
     topic_lower = topic.lower()
@@ -179,11 +212,16 @@ def get_theme(topic: str) -> dict:
         return TOPIC_THEMES["wealth"]
     if "history" in topic_lower or "facts" in topic_lower:
         return TOPIC_THEMES["history"]
-    if "nature" in topic_lower or "environment" in topic_lower or "wildlife" in topic_lower:
+    if (
+        "nature" in topic_lower
+        or "environment" in topic_lower
+        or "wildlife" in topic_lower
+    ):
         return TOPIC_THEMES["nature"]
     if "viral" in topic_lower:
         return TOPIC_THEMES["default"]
     return TOPIC_THEMES["default"]
+
 
 # ── Flags ──────────────────────────────────────────────────────────────────
 DRY_RUN = os.getenv("DRY_RUN", "false").lower() == "true"
