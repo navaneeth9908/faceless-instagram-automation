@@ -60,6 +60,15 @@ jobs:
           restore-keys: |
             viral-intel-
 
+      # ── 5b. Restore posts DB (used_headlines deduplication) ──────
+      - name: Restore posts database
+        uses: actions/cache@v4
+        with:
+          path: data/posts.db
+          key: posts-db-${{ github.run_id }}
+          restore-keys: |
+            posts-db-
+
       # ── 6. Validate required secrets ─────────────────────────
       - name: Validate secrets
         run: |
