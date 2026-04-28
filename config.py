@@ -101,14 +101,17 @@ TOPICS = [
     "big tech",
     "technology",
     "wealth and money",
+    "investments",
     "geopolitics",
     "science breakthrough",
     "viral story",
     "big tech",
     "artificial intelligence",
+    "Indian AI",
     "history and facts",
     "nature and environment",
     "big tech",
+    "Indian startups",
     "Apple",
     "Google",
     "Microsoft",
@@ -127,6 +130,9 @@ TOPICS = [
     "claude",
     "chatgpt",
     "perplexity",
+    "investments",
+    "Indian startups",
+    "Indian AI",
 ]
 
 RSS_LANGUAGE = "en-US"

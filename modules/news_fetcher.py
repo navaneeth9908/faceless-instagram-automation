@@ -56,9 +56,15 @@ VIRAL_SUBREDDITS = [
     ("History",             "history and facts"),
     # Money & wealth
     ("economics",           "wealth and money"),
-    ("investing",           "wealth and money"),
-    ("wallstreetbets",      "wealth and money"),
-    ("stocks",              "wealth and money"),
+    ("investing",           "investments"),
+    ("wallstreetbets",      "investments"),
+    ("stocks",              "investments"),
+    ("venturecapital",      "investments"),
+    # India tech & startups
+    ("india",               "Indian startups"),
+    ("IndiaInvestments",    "investments"),
+    ("startups",            "Indian startups"),
+    ("indiaspeaks",         "Indian AI"),
     # Nature
     ("NatureIsFuckingLit",  "nature and environment"),
 ]
@@ -76,6 +82,9 @@ RSS_QUERIES = {
     "geopolitics":             "geopolitics world news crisis sanctions war election",
     "science breakthrough":    "science discovery research breakthrough NASA space quantum",
     "wealth and money":        "billion dollar deal merger acquisition luxury wealth IPO",
+    "investments":             "startup funding Series A B C venture capital investment IPO angel round",
+    "Indian startups":         "India startup funding Bangalore Mumbai Delhi unicorn tech entrepreneurship",
+    "Indian AI":               "India artificial intelligence AI startup Bengaluru IIT machine learning",
     "viral story":             "viral shocking record breaking first ever historic",
     "history and facts":       "history historical fact discovery origin ancient",
     "nature and environment":  "wildlife nature discovery environment ocean conservation",
@@ -94,6 +103,9 @@ NEWSAPI_QUERIES = {
     "geopolitics":             "geopolitics OR international OR war OR sanctions OR diplomacy OR election",
     "science breakthrough":    "science breakthrough OR discovery OR research OR NASA OR quantum OR space",
     "wealth and money":        "billion OR acquisition OR merger OR IPO OR luxury OR wealth OR investment",
+    "investments":             "startup funding OR Series A OR Series B OR venture capital OR angel investment OR IPO OR unicorn",
+    "Indian startups":         "India startup OR Indian unicorn OR Bangalore tech OR Mumbai startup OR Indian entrepreneur",
+    "Indian AI":               "India AI OR Indian artificial intelligence OR IIT AI OR Bengaluru AI startup OR India machine learning",
     "viral story":             "viral OR shocking OR record OR historic OR first ever",
     "history and facts":       "history OR historical OR century OR origin OR founded OR ancient",
     "nature and environment":  "wildlife OR nature OR environment OR ocean OR conservation OR climate",
@@ -115,14 +127,16 @@ def _openai_viral_hunt() -> List[dict]:
             "news stories happening TODAY. Prioritise in this order: "
             "(1) Breaking news from top tech companies — SpaceX, Meta, Google, Microsoft, Amazon, Apple, "
             "Tesla, Nvidia, OpenAI, Anthropic, Netflix, Uber, Samsung, xAI; "
-            "(2) Major AI breakthroughs or product launches; "
-            "(3) Geopolitical crises or shocking world events; "
-            "(4) Scientific discoveries; "
-            "(5) Anything going massively viral on social media with millions of reactions. "
+            "(2) Major AI breakthroughs or product launches, including from Indian AI startups; "
+            "(3) Big investment rounds, startup funding news, venture capital deals, or IPOs — "
+            "especially Indian startups raising Series A/B/C or reaching unicorn status; "
+            "(4) Geopolitical crises or shocking world events; "
+            "(5) Scientific discoveries; "
+            "(6) Anything going massively viral on social media with millions of reactions. "
             "Return ONLY a JSON array (no markdown, no fences) with these fields:\n"
             '[{"title":"exact headline","summary":"2-3 sentences with specific facts numbers names",'
             '"source":"outlet name","url":"article URL",'
-            '"topic":"artificial intelligence|technology|geopolitics|science"}]'
+            '"topic":"artificial intelligence|technology|geopolitics|science|investments|Indian startups|Indian AI"}]'
         )
 
         resp = client.responses.create(
@@ -313,7 +327,7 @@ def _viral_topic_order() -> list:
                 "tech news":    "big tech",
                 "science":      "science breakthrough",
                 "geopolitics":  "geopolitics",
-                "wealth/money": "wealth and money",
+                "wealth/money": "investments",
                 "viral story":  "viral story",
                 "history":      "history and facts",
                 "nature":       "nature and environment",
