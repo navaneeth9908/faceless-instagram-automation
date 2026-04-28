@@ -50,18 +50,28 @@ IMGBB_API_KEY = os.getenv("IMGBB_API_KEY", "")
 # ── Apify (viral competitor scraping) ─────────────────────────────────────
 APIFY_API_KEY = os.getenv("Apify_API_Key", "")
 COMPETITOR_ACCOUNTS = [
+    # Original high-performers
     "wealth",
     "technology",
     "uncover.ai",
     "futuretech",
-    "garyvee",
-    "elonmusk",
     "techcrunch",
     "wired",
     "theverge",
     "nasa",
     "therundownai",
     "theincomet",
+    # AI/tech additions
+    "techinsider",
+    "openai",
+    "entrepreneur",
+    "businessinsider",
+    "aivalley.ai",
+    "ai.magazine",
+    "theneuralnerd",
+    "daily.tech.news",
+    "garyvee",
+    "elonmusk",
     "marketingmaverick.in",
 ]
 

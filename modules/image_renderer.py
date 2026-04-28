@@ -10,6 +10,7 @@ Fonts: Anton-Regular.ttf (headlines), Oswald-Bold.ttf (body)
 No emojis. All text ALL CAPS.
 """
 
+import base64
 import io
 import logging
 import random
@@ -162,28 +163,50 @@ def _parse_headline(headline: str) -> List[str]:
 
 # ── Image fetching ────────────────────────────────────────────────────────────
 
+def _build_image_prompt(query: str, topic: str) -> str:
+    topic_lower = topic.lower()
+    if any(t in topic_lower for t in ["artificial intelligence", "ai", "chatgpt", "claude", "gemini", "openai"]):
+        mood = "Electric blue and cyan rim lighting against near-black background. Neural-network bokeh, hyperrealistic editorial technology photography."
+    elif any(t in topic_lower for t in ["big tech", "technology", "tesla", "apple", "google", "microsoft", "meta", "amazon", "nvidia"]):
+        mood = "Cold white key light, deep shadow, matte product-launch aesthetics. Cinematic depth of field, ultra-sharp foreground against blurred dark cityscape."
+    elif any(t in topic_lower for t in ["geopolitics", "government", "trump", "china", "russia", "usa", "india"]):
+        mood = "Dramatic golden-hour or stormy overcast sky. Photojournalistic tension, wide-angle with strong leading lines, Magnum-agency style."
+    elif any(t in topic_lower for t in ["wealth", "money", "invest", "billion", "entrepreneur"]):
+        mood = "Warm amber and gold accent lighting against dark marble or glass. High-contrast luxury editorial, Fortune 500 annual-report photography style."
+    elif any(t in topic_lower for t in ["space", "nasa", "science"]):
+        mood = "Deep-space black background, vivid nebula color wash in magenta or teal. National Geographic space photography."
+    else:
+        mood = "Cinematic backlight with rim lighting, subject silhouetted against vivid colored background. Dark foreground, dramatic depth, editorial quality."
+    return (
+        f"Editorial news photography: {query}. "
+        f"{mood} "
+        "Real people, real environments, real objects — no CGI or abstract shapes. "
+        "Shot with a 50mm f/1.4 lens, shallow depth of field. News magazine cover quality. "
+        "CRITICAL: absolutely NO text, NO letters, NO words, NO numbers, NO signs, "
+        "NO posters, NO banners, NO captions, NO watermarks anywhere in the image."
+    )
+
+
 def _fetch_dalle3(query: str, topic: str) -> Optional[bytes]:
     if not config.OPENAI_API_KEY:
         return None
     try:
         from openai import OpenAI
         client = OpenAI(api_key=config.OPENAI_API_KEY)
-        prompt = (
-            f"Dramatic editorial composite photo: {query}. Topic: {topic}. "
-            "Style: cinematic, high-contrast, dark moody lighting, photorealistic, "
-            "news magazine cover quality. Square format. "
-            "CRITICAL: absolutely NO text, NO letters, NO words, NO numbers, "
-            "NO signs, NO posters, NO banners, NO captions, NO watermarks, "
-            "NO written content of any kind anywhere in the image."
-        )
+        prompt = _build_image_prompt(query, topic)
         resp = client.images.generate(
-            model="dall-e-3", prompt=prompt,
-            size="1024x1024", quality="standard", style="vivid",
-            n=1, response_format="url",
+            model="gpt-image-1",
+            prompt=prompt,
+            size="1024x1024",
+            quality="high",
+            n=1,
         )
-        return http_requests.get(resp.data[0].url, timeout=30).content
+        b64 = resp.data[0].b64_json
+        if not b64:
+            return None
+        return base64.b64decode(b64)
     except Exception as exc:
-        log.warning("DALL-E 3 failed (%s)", exc)
+        log.warning("gpt-image-1 failed (%s)", exc)
         return None
 
 

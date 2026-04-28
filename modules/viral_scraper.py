@@ -6,6 +6,7 @@ Runs every 3 days; caches results to data/viral_intel.json.
 
 import json
 import logging
+import re
 import time
 from datetime import datetime, timedelta
 
@@ -20,6 +21,15 @@ APIFY_ACTOR  = "apify~instagram-scraper"
 APIFY_BASE   = "https://api.apify.com/v2"
 POSTS_PER_ACCOUNT = 20
 CACHE_HOURS  = 72   # refresh every 3 days
+
+TIKTOK_ACTOR    = "clockworks~free-tiktok-scraper"
+TIKTOK_ACCOUNTS = [
+    "https://www.tiktok.com/@ai_explained_official",
+    "https://www.tiktok.com/@techinsider",
+    "https://www.tiktok.com/@openai",
+    "https://www.tiktok.com/@futurism",
+    "https://www.tiktok.com/@therundownai",
+]
 
 
 # ── Cache helpers ──────────────────────────────────────────────────────────
@@ -166,6 +176,85 @@ def _extract_hooks(posts: list) -> list:
     return hooks[:5]
 
 
+# ── TikTok scraping ────────────────────────────────────────────────────────
+
+def _run_tiktok_scrape() -> list:
+    api_key = config.APIFY_API_KEY
+    if not api_key:
+        log.warning("APIFY_API_KEY not set — skipping TikTok scrape")
+        return []
+    try:
+        resp = requests.post(
+            f"{APIFY_BASE}/acts/{TIKTOK_ACTOR}/runs",
+            params={"token": api_key},
+            json={
+                "profiles": TIKTOK_ACCOUNTS,
+                "resultsPerPage": 10,
+                "shouldDownloadVideos": False,
+                "shouldDownloadCovers": False,
+            },
+            timeout=30,
+        )
+        resp.raise_for_status()
+        run_id = resp.json()["data"]["id"]
+        log.info("TikTok Apify run started: %s", run_id)
+        status_data = {}
+        for _ in range(48):
+            time.sleep(5)
+            sr = requests.get(
+                f"{APIFY_BASE}/actor-runs/{run_id}",
+                params={"token": api_key},
+                timeout=10,
+            )
+            status_data = sr.json()["data"]
+            status = status_data.get("status", "")
+            if status == "SUCCEEDED":
+                break
+            if status in ("FAILED", "ABORTED", "TIMED-OUT"):
+                log.error("TikTok Apify run %s — status: %s", run_id, status)
+                return []
+        dataset_id = status_data.get("defaultDatasetId", "")
+        if not dataset_id:
+            log.error("TikTok Apify: no dataset ID")
+            return []
+        items = requests.get(
+            f"{APIFY_BASE}/datasets/{dataset_id}/items",
+            params={"token": api_key, "limit": 50},
+            timeout=30,
+        )
+        items.raise_for_status()
+        posts = items.json()
+        log.info("TikTok scraped %d posts", len(posts))
+        return posts
+    except Exception as exc:
+        log.error("TikTok Apify scrape failed: %s", exc)
+        return []
+
+
+def _score_tiktok_post(post: dict) -> float:
+    likes    = post.get("diggCount", 0) or 0
+    comments = post.get("commentCount", 0) or 0
+    plays    = post.get("playCount", 0) or 0
+    shares   = post.get("shareCount", 0) or 0
+    er = (likes + comments + shares) / plays * 100 if plays > 0 else 0.0
+    return likes * 0.4 + comments * 2.5 + (plays / 100) * 0.3 + shares * 3.0 + er * 80
+
+
+def _extract_tiktok_hooks(tiktok_posts: list, max_hooks: int = 5) -> list:
+    scored = sorted(tiktok_posts, key=_score_tiktok_post, reverse=True)
+    hooks = []
+    for post in scored[:15]:
+        caption = (post.get("text") or "").strip()
+        if not caption:
+            continue
+        first_line = re.sub(r'\s*#\w+', '', caption.split("\n")[0]).strip()
+        if 10 < len(first_line) < 160:
+            hooks.append(first_line)
+        if len(hooks) >= max_hooks:
+            break
+    return hooks
+
+
 # ── Public API ─────────────────────────────────────────────────────────────
 
 def scrape_and_cache() -> dict:
@@ -190,8 +279,16 @@ def scrape_and_cache() -> dict:
     raw_posts.sort(key=lambda p: p["_score"], reverse=True)
     top_posts = raw_posts[:30]
 
-    topics = _extract_topics(top_posts)
-    hooks  = _extract_hooks(top_posts)
+    topics   = _extract_topics(top_posts)
+    ig_hooks = _extract_hooks(top_posts)
+
+    log.info("Scraping TikTok AI/tech accounts for viral hooks...")
+    tiktok_posts = _run_tiktok_scrape()
+    tt_hooks = _extract_tiktok_hooks(tiktok_posts) if tiktok_posts else []
+
+    hooks = ig_hooks + [h for h in tt_hooks if h not in ig_hooks]
+    hooks = hooks[:10]
+    log.info("Hooks — %d Instagram, %d TikTok", len(ig_hooks), len(tt_hooks))
 
     intel = {
         "scraped_at": datetime.utcnow().isoformat(),

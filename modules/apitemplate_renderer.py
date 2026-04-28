@@ -25,6 +25,7 @@ import requests as http_requests
 from PIL import Image
 
 import config
+from modules.image_renderer import _build_image_prompt
 
 log = logging.getLogger(__name__)
 
@@ -57,33 +58,28 @@ def _upload_imgbb(image_bytes: bytes) -> Optional[str]:
 
 
 def _dalle3_bytes(query: str, topic: str) -> Optional[bytes]:
-    """Generate background via DALL-E 3. Returns image bytes."""
+    """Generate background via gpt-image-1. Returns image bytes."""
     if not config.OPENAI_API_KEY:
         return None
     try:
         from openai import OpenAI
         client = OpenAI(api_key=config.OPENAI_API_KEY)
-        prompt = (
-            f"Dramatic editorial composite photo for a breaking news post about: {query}. "
-            f"Topic: {topic}. "
-            "Style: cinematic, high-contrast, dark moody lighting, photorealistic, "
-            "news magazine cover quality. Include relevant people, flags, landmarks or "
-            "symbolic objects. No text, no watermarks. Portrait format."
-        )
+        prompt = _build_image_prompt(query, topic)
         resp = client.images.generate(
-            model="dall-e-3",
+            model="gpt-image-1",
             prompt=prompt,
             size="1024x1024",
-            quality="standard",
-            style="vivid",
+            quality="high",
             n=1,
-            response_format="url",
         )
-        img_bytes = http_requests.get(resp.data[0].url, timeout=30).content
-        log.info("  DALL-E 3 bg: %s", query[:50])
+        b64 = resp.data[0].b64_json
+        if not b64:
+            return None
+        img_bytes = base64.b64decode(b64)
+        log.info("  gpt-image-1 bg: %s", query[:50])
         return img_bytes
     except Exception as exc:
-        log.warning("DALL-E 3 failed (%s)", exc)
+        log.warning("gpt-image-1 failed (%s)", exc)
         return None
 
 
