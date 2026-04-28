@@ -2,12 +2,12 @@ name: Smart Content Hub — Auto Post
 
 on:
   # ── Scheduled triggers (UTC times) ──────────────────────────
-  # 8:00 AM IST  = 02:30 UTC
-  # 7:00 PM IST  = 13:30 UTC
-  # Change these to match YOUR timezone offset from UTC
+  # 8:00 AM EST  = 13:00 UTC  (EST = UTC-5)
+  # 7:00 PM EST  = 00:00 UTC  (EST = UTC-5)
+  # Note: during EDT (Mar-Nov) clocks are UTC-4, so runs 1h early
   schedule:
-    - cron: "30 2 * * *"    # 8:00 AM IST (UTC+5:30)
-    - cron: "30 14 * * *"   # 8:00 PM IST (UTC+5:30)
+    - cron: "0 13 * * *"    # 8:00 AM EST (UTC-5)
+    - cron: "0 0 * * *"     # 7:00 PM EST (UTC-5)
 
   # ── Manual trigger — run anytime from GitHub UI ──────────────
   workflow_dispatch:
