@@ -37,6 +37,7 @@ logging.basicConfig(
 log = logging.getLogger(__name__)
 
 _counter_file = config.BASE_DIR / "data" / "post_counter.txt"
+_analytics_marker = config.BASE_DIR / "data" / "last_analytics_pull.txt"
 
 
 def _load_counter() -> int:
@@ -48,6 +49,23 @@ def _load_counter() -> int:
 
 def _save_counter(n: int):
     _counter_file.write_text(str(n))
+
+
+def _should_pull_analytics() -> bool:
+    try:
+        last = datetime.fromisoformat(_analytics_marker.read_text().strip())
+        return (datetime.utcnow() - last).days >= 7
+    except Exception:
+        return True
+
+
+def _run_analytics_pull():
+    try:
+        from modules.analytics import pull_ig_insights
+        pull_ig_insights()
+        _analytics_marker.write_text(datetime.utcnow().isoformat())
+    except Exception as exc:
+        log.warning("Analytics pull failed: %s", exc)
 
 
 # ── Pipeline ───────────────────────────────────────────────────────────────
@@ -64,6 +82,10 @@ def run(dry_run: bool = False):
     log.info("=" * 60)
 
     db.init_db()
+
+    # 0. Weekly analytics pull (reads back IG engagement → biases topic selection)
+    if _should_pull_analytics():
+        _run_analytics_pull()
 
     # 1. Find today's hottest trending story ────────────────────────────────
     log.info("Searching Google Trends for hottest topic...")

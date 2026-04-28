@@ -13,6 +13,68 @@ import config
 log = logging.getLogger(__name__)
 _client = None
 
+# ── Topic-specific niche hashtag banks ──────────────────────────────────────
+TOPIC_HASHTAGS = {
+    "artificial intelligence": [
+        "#artificialintelligence", "#machinelearning", "#deeplearning",
+        "#llm", "#airesearch", "#generativeai", "#aitools", "#neuralnetwork",
+        "#gpt5", "#aiagents",
+    ],
+    "big tech": [
+        "#bigtech", "#siliconvalley", "#techgiant", "#techindustry",
+        "#startup", "#techleader", "#digitaltransformation",
+    ],
+    "technology": [
+        "#techinnovation", "#futuretech", "#techstartup",
+        "#emergingtech", "#disruptivetech", "#teche",
+    ],
+    "investments": [
+        "#venturecapital", "#startupcapital", "#angelinvestor", "#seriesA",
+        "#techfunding", "#unicornstartup", "#startupfunding",
+    ],
+    "Indian startups": [
+        "#indianstartup", "#indiantech", "#bangaloretech", "#mumbaitech",
+        "#indiaunicorn", "#makeinindia", "#indianentrepreneur",
+    ],
+    "Indian AI": [
+        "#indiaai", "#aiindia", "#indianai", "#bengaluruai",
+        "#airesearchindia", "#indiatechstartup",
+    ],
+    "geopolitics": [
+        "#worldpolitics", "#geopolitics", "#internationalnews",
+        "#globalaffairs", "#foreignpolicy",
+    ],
+    "science breakthrough": [
+        "#sciencebreakthrough", "#newdiscovery", "#scientificresearch",
+        "#spaceexploration", "#quantumcomputing", "#biotechnology",
+    ],
+    "wealth and money": [
+        "#wealthmanagement", "#financialfreedom", "#investing101",
+        "#stockmarket", "#passiveincome",
+    ],
+    "nature and environment": [
+        "#naturephotography", "#wildlifephotography", "#environmentalscience",
+        "#climateaction", "#conservation",
+    ],
+    "viral story": [
+        "#breakingnews", "#unexpected", "#worldnewstoday", "#viralstory",
+    ],
+    "history and facts": [
+        "#historyfacts", "#didyouknow", "#historylovers", "#ancienthistory",
+    ],
+}
+
+
+def _get_topic_hashtags(topic: str) -> str:
+    topic_lower = topic.lower()
+    for key, tags in TOPIC_HASHTAGS.items():
+        if key in topic_lower or topic_lower in key:
+            return " ".join(tags[:6])
+    for key, tags in TOPIC_HASHTAGS.items():
+        if any(word in topic_lower for word in key.split()):
+            return " ".join(tags[:6])
+    return "#techinnovation #airesearch #futuretech"
+
 
 def _get_client() -> OpenAI:
     global _client
@@ -46,7 +108,7 @@ def generate_post(story: dict) -> dict:
         response_format={"type": "json_object"},
         temperature=0.85,
         messages=[
-            {"role": "system", "content": _system_instruction(viral_hooks)},
+            {"role": "system", "content": _system_instruction(viral_hooks, story.get("topic", ""))},
             {"role": "user",   "content": _user_prompt(story)},
         ],
     )
@@ -60,8 +122,9 @@ def generate_post(story: dict) -> dict:
 
 # ── PROMPT 1: System Instruction ───────────────────────────────────────────
 
-def _system_instruction(viral_hooks: list = None) -> str:
+def _system_instruction(viral_hooks: list = None, topic: str = "") -> str:
     viral_hooks = viral_hooks or []
+    topic_tags = _get_topic_hashtags(topic)
     hook_section = ""
     if viral_hooks:
         formatted = "\n".join(f'  "{h}"' for h in viral_hooks[:5])
@@ -146,13 +209,21 @@ Plain text, no markup. Do NOT just repeat the headline.
 
 === CAPTION FORMAT (modelled on @wealth and @technology) ===
 
-LINE 1 (HOOK — most important): ONE sentence under 120 characters.
-Pattern: "[Shocking fact] [context] [1 emoji]"
-Good: "Netflix just agreed to spend almost 83 billion dollars to buy Warner Bros' studios and streaming arm 🤯"
-Good: "Low-tech medicine can be seriously smart 🧵🩺"
-Good: "China built a $1 billion Austrian village copy 🏘"
-BAD: "Here's what you need to know about..." — too vague
+LINE 1 (HOOK — most important): ONE sentence under 120 characters. This single line determines whether someone taps "more."
+REQUIRED: Must contain a SPECIFIC NUMBER or STAT. Vague hooks get skipped.
+FORMULA: [Number/Stat] + [Subject did X] + [surprising context] + [1 emoji at end]
+FORBIDDEN starters: "Here's", "This is", "Just in", "You won't believe", "Did you know"
+FORBIDDEN emojis: 🧵 (Twitter-thread signal — wrong platform)
+USE ONLY: 🤯 ⚡️ 🧠 🔥 💰 🚀 🌍 🔬 — max 1, placed at end only
+
+WINNING PATTERNS (copy the rhythm, not the content):
+Good: "OpenAI's new model just beat human lawyers on 83% of economic tasks 🧠"
+Good: "Netflix's $83B Warner Bros deal just changed what streaming means forever ⚡️"
+Good: "China spent $1 billion to clone an Austrian village — here's the real reason 🤯"
+Good: "A 19-year-old raised $4.5M to build AI that replaces radiologists 🔬"
+BAD: "Here's what you need to know about..." — no numbers, no specifics
 BAD: "You won't believe what just happened..." — hype without fact
+BAD: "This is a major breakthrough..." — zero specificity
 
 [blank line]
 
@@ -167,19 +238,29 @@ Pattern from @technology: "Would you trade cheaper subscription for delayed big 
 Keep it conversational, not formal.
 
 [blank line]
+SAVE/SHARE TRIGGER — one line before "Follow", matched to topic:
+- Finance/wealth/investments: "💾 Save this — these numbers compound over time."
+- Tech/AI topics: "📌 Save this — it ages well."
+- Viral/shocking/geopolitics: "🔁 Share this with someone who needs to see it."
+
 "Follow {config.CHANNEL_HANDLE} for daily stories worth sharing."
 
 [blank line]
 Source: [source name from story]
 
 [blank line]
-[hashtags — 5-8 only, mix of broad + niche]
+[hashtags — see rules below]
 
-=== HASHTAG STRATEGY (5-8 TOTAL — not 30) ===
-@wealth uses 5 niche hashtags. @technology uses 4-5. Match this.
-Pick 2-3 broad: #technology #ai #worldnews #science #history #wealth
-Pick 3-5 niche: specific to this exact story (brand, country, topic, person)
-NO growth-hack tags like #viral #mindblown #learnontiktok
+=== HASHTAG STRATEGY — CRITICAL FOR DISCOVERABILITY ===
+New accounts only surface in Explore through NICHE hashtags. Formula:
+  1 MEGA (>1M posts)  : ONE of #ai #technology #worldnews #science #wealth
+  2 LARGE (200k-1M)   : topic-relevant e.g. #openai #spacex #artificialintelligence
+  2-3 NICHE (10k-200k): very specific to this story — pick from this bank:
+    {topic_tags}
+  ...and/or story-specific: person name, company name, country, event name
+NEVER use: #viral #trending #mindblown #explorepage #learnontiktok (shadow-ban)
+NEVER repeat same hashtags in consecutive posts (rotation prevents shadow-ban)
+Instagram: 5 hashtags MAX — pick only the most powerful ones
 
 === OUTPUT JSON SCHEMA ===
 Return ONLY valid JSON, no markdown fences:

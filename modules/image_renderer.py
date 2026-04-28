@@ -182,8 +182,14 @@ def _build_image_prompt(query: str, topic: str) -> str:
         f"{mood} "
         "Real people, real environments, real objects — no CGI or abstract shapes. "
         "Shot with a 50mm f/1.4 lens, shallow depth of field. News magazine cover quality. "
-        "CRITICAL: absolutely NO text, NO letters, NO words, NO numbers, NO signs, "
-        "NO posters, NO banners, NO captions, NO watermarks anywhere in the image."
+        "ABSOLUTE TEXT PROHIBITION: Zero text of any kind anywhere in this image. "
+        "Do NOT depict: computer screens, phone screens, TV screens, monitors, laptops "
+        "showing content, newspapers, magazines, books, whiteboards, chalkboards, "
+        "billboards, price tags, receipts, documents, reports, keyboards with visible labels, "
+        "or any object that typically displays text. "
+        "Foreign language text (Japanese, Korean, Arabic, Chinese, etc.) is equally forbidden. "
+        "If showing a person at a computer, shoot from behind — never show the screen. "
+        "Photorealistic only. No illustrated infographics."
     )
 
 
@@ -413,6 +419,15 @@ def _build_content(slide: dict, img: Image.Image,
     return canvas
 
 
+_CTA_VARIANTS = [
+    ["WE SHARE CONTENT", "THAT WILL TEACH YOU", "SOMETHING NEW", "EVERYDAY"],
+    ["DAILY AI", "TECH AND", "WORLD NEWS", "IN 60 SECONDS"],
+    ["THE STORIES", "BIG MEDIA", "WON'T TELL", "YOU"],
+    ["FOLLOW TO STAY", "AHEAD OF", "EVERY TREND", "THAT MATTERS"],
+    ["THE WORLD", "IS CHANGING", "FAST. WE", "COVER IT ALL."],
+]
+
+
 def _build_cta(slide: dict, img: Image.Image) -> Image.Image:
     img  = _dark_overlay(img, start_frac=0.0, max_alpha=215)
     draw = ImageDraw.Draw(img)
@@ -423,8 +438,8 @@ def _build_cta(slide: dict, img: Image.Image) -> Image.Image:
     draw.text((W - bw - 24, 24), BRAND_TEXT, font=brand_font, fill=WHITE)
     _accent_line(draw, 68, thickness=4)
 
-    # CTA — fixed 4-line split-color block
-    cta_lines = ["WE SHARE CONTENT", "THAT WILL TEACH YOU", "SOMETHING NEW", "EVERYDAY"]
+    # CTA — rotating 4-line split-color block
+    cta_lines = random.choice(_CTA_VARIANTS)
     h_font    = _fit_font(cta_lines, _anton, max_size=116, max_w=W - 60)
     block_h  = len(cta_lines) * (h_font.size + 14)
     text_y   = (H - block_h) // 2

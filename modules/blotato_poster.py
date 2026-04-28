@@ -113,6 +113,13 @@ def post_all_platforms(image_paths: List[Path], caption: str, hashtags: str) -> 
                 ig_caption,
             )
             results["instagram"] = sid
+            # Auto-post cover slide as Story teaser
+            if media_urls:
+                try:
+                    from modules.stories_poster import post_story_teaser
+                    post_story_teaser(media_urls[0])
+                except Exception as story_exc:
+                    log.warning("Story teaser skipped: %s", story_exc)
         except Exception as exc:
             log.error("Instagram (Blotato) failed: %s", exc)
     else:

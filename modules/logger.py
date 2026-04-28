@@ -32,7 +32,9 @@ def init_db():
                 caption     TEXT,
                 post_url    TEXT,
                 status      TEXT    NOT NULL DEFAULT 'pending',
-                error_msg   TEXT
+                error_msg   TEXT,
+                likes       INTEGER DEFAULT 0,
+                comments    INTEGER DEFAULT 0
             )
         """)
         conn.execute("""
@@ -41,6 +43,15 @@ def init_db():
                 added_at      TEXT NOT NULL
             )
         """)
+        # Migration: add columns that may not exist in older DB versions
+        for col, defn in [
+            ("likes",    "INTEGER DEFAULT 0"),
+            ("comments", "INTEGER DEFAULT 0"),
+        ]:
+            try:
+                conn.execute(f"ALTER TABLE posts ADD COLUMN {col} {defn}")
+            except Exception:
+                pass  # column already exists
         conn.commit()
     log.debug("Database initialised at %s", config.DB_PATH)
 

@@ -311,9 +311,22 @@ def _from_newsapi(topic: str, keyword: str = "") -> Optional[dict]:
 
 def _viral_topic_order() -> list:
     """
-    Return topics ordered by what's currently working on competitor accounts.
-    Falls back to config.TOPICS if no intel available.
+    Return topics ordered by: (1) our own engagement data, (2) competitor intel, (3) config.
     """
+    # Highest priority: our own analytics (what topics our audience actually engages with)
+    try:
+        from modules.analytics import get_top_performing_topics
+        analytics_topics = get_top_performing_topics(5)
+        if analytics_topics:
+            ordered = analytics_topics[:]
+            for t in config.TOPICS:
+                if t not in ordered:
+                    ordered.append(t)
+            log.info("Topic order biased by analytics: %s", analytics_topics)
+            return ordered
+    except Exception:
+        pass
+
     try:
         from modules.viral_scraper import load_intel
         intel = load_intel()
