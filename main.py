@@ -12,8 +12,13 @@ from datetime import datetime
 from pathlib import Path
 
 # Force UTF-8 on Windows so emoji in logs don't crash
+# reconfigure() fails when stdout is a pipe (e.g. Task Scheduler, APScheduler import)
 if sys.platform == "win32":
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 
 import config
 import modules.logger as db
