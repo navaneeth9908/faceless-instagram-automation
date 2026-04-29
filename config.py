@@ -23,12 +23,6 @@ for d in [ASSETS_DIR, FONTS_DIR, OUTPUT_DIR, DB_PATH.parent]:
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_TEXT_MODEL = "gpt-4o"
 
-# ── APITemplate.io (slide rendering via HTML templates) ────────────────────
-APITEMPLATE_API_KEY = os.getenv("APITEMPLATE_API_KEY", "")
-APITEMPLATE_HOOK = "06477b231f144160"  # SCH-01-Hook    (slide 1)
-APITEMPLATE_CONTENT = "55177b231f1b3ec4"  # SCH-02-Content (slides 2-6)
-APITEMPLATE_CTA = "65e77b231f135d82"  # SCH-03-CTA     (slide 7)
-
 # ── News APIs ──────────────────────────────────────────────────────────────
 NEWS_API_KEY = os.getenv("NEWS_API_KEY", "")
 

@@ -19,7 +19,6 @@ import config
 import modules.logger as db
 from modules.news_fetcher import pick_trending_story
 from modules.content_generator import generate_post
-import modules.apitemplate_renderer as apitemplate_renderer
 import modules.image_renderer as pil_renderer
 from modules.blotato_poster import post_all_platforms
 from modules.slack_notifier import send_post_notification, send_error_notification
