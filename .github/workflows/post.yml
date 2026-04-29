@@ -50,6 +50,8 @@ jobs:
             -o assets/fonts/Anton-Regular.ttf
           curl -fL "https://github.com/google/fonts/raw/main/ofl/bebasneue/BebasNeue-Regular.ttf" \
             -o assets/fonts/BebasNeue-Regular.ttf
+          curl -fL "https://github.com/google/fonts/raw/main/ofl/oswald/static/Oswald-Bold.ttf" \
+            -o assets/fonts/Oswald-Bold.ttf
 
       # ── 5. Restore viral intel cache (persists 72h across runs) ─
       - name: Restore viral intel cache

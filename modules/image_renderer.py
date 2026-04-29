@@ -42,25 +42,14 @@ HUD_H       = 88
 # ── Font helpers ──────────────────────────────────────────────────────────────
 
 def _load_font(preferred: str, size: int) -> ImageFont.FreeTypeFont:
-    candidates = [
-        config.FONTS_DIR / preferred,
-        Path("C:/Windows/Fonts/impact.ttf"),
-        Path("C:/Windows/Fonts/arialbd.ttf"),
-        Path("C:/Windows/Fonts/arial.ttf"),
-        Path("/usr/share/fonts/truetype/lato/Lato-Bold.ttf"),
-        Path("/usr/share/fonts/truetype/lato/Lato-Regular.ttf"),
-        Path("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
-        Path("/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"),
-        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
-        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
-    ]
-    for p in candidates:
-        if p.exists():
-            try:
-                return ImageFont.truetype(str(p), size)
-            except Exception:
-                continue
-    log.warning("No TTF found for %s — using PIL default", preferred)
+    # Only use project fonts — no system font fallbacks to ensure consistent style
+    p = config.FONTS_DIR / preferred
+    if p.exists():
+        try:
+            return ImageFont.truetype(str(p), size)
+        except Exception as exc:
+            log.warning("Failed to load %s: %s", preferred, exc)
+    log.warning("Font %s missing from assets/fonts/ — using PIL default", preferred)
     return ImageFont.load_default()
 
 
@@ -258,12 +247,11 @@ _used_ids_lock = threading.Lock()
 
 def _load_image(query: str, topic: str, used_ids: set,
                 tw: int = W, th: int = H) -> Image.Image:
-    """Real photos first (Unsplash → Pexels), AI generation as last resort."""
-    raw = None
-    with _used_ids_lock:
-        raw = _fetch_unsplash(query, used_ids) or _fetch_pexels(query, used_ids)
+    """gpt-image-1 primary — Unsplash/Pexels fallback if API fails."""
+    raw = _fetch_dalle3(query, topic)
     if not raw:
-        raw = _fetch_dalle3(query, topic)
+        with _used_ids_lock:
+            raw = _fetch_unsplash(query, used_ids) or _fetch_pexels(query, used_ids)
     if raw:
         try:
             return _fill_crop(Image.open(io.BytesIO(raw)).convert("RGB"), tw, th)
@@ -357,7 +345,7 @@ def _build_content(slide: dict, img: Image.Image,
     num_font = _oswald(28)
     num_txt  = f"{slide_num} / {total - 1}"
     draw.text((W - _tw(num_font, num_txt) - 28, by + (brand_font.size - num_font.size) // 2),
-              num_txt, font=num_font, fill=GREY)
+              num_txt, font=num_font, fill=BLUE)
 
     # Headline — centered, middle-to-lower area
     lines  = _parse_headline(slide["headline"])
@@ -376,14 +364,15 @@ def _build_content(slide: dict, img: Image.Image,
     draw.rectangle([(80, sep_y), (W - 80, sep_y + 4)], fill=BLUE)
     sep_y += 18
 
-    # Body text
+    # Body text — alternating WHITE / BLUE lines
     body = slide.get("body", "").strip()
     if body:
-        body_font = _oswald(30)
-        max_lines = min(4, (H - 60 - sep_y) // (body_font.size + 8))
-        for line in _wrap_body(body, body_font, W - 100)[:max_lines]:
+        body_font  = _oswald(30)
+        body_colors = [WHITE, BLUE]
+        max_lines  = min(4, (H - 60 - sep_y) // (body_font.size + 8))
+        for idx, line in enumerate(_wrap_body(body, body_font, W - 100)[:max_lines]):
             x = (W - _tw(body_font, line)) // 2
-            draw.text((x, sep_y), line, font=body_font, fill=GREY)
+            draw.text((x, sep_y), line, font=body_font, fill=body_colors[idx % 2])
             sep_y += body_font.size + 8
 
     return img
