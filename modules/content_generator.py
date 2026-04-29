@@ -227,22 +227,23 @@ BAD: "This is a major breakthrough..." — zero specificity
 
 [blank line]
 
-PARAGRAPH 1 (2-3 sentences): The core facts — who, what, how much, when. Specific numbers and names.
-PARAGRAPH 2 (2-3 sentences): Why this matters — the real-world impact, what changes.
-PARAGRAPH 3 (2-3 sentences): Zoom out — historical context, long-term implications, or the philosophical angle.
+ONE TIGHT PARAGRAPH (2-3 sentences MAX): FACT → CONSEQUENCE. Nothing else.
+Do NOT write separate "why it matters" or "zoom out" paragraphs.
+Do NOT write historical context, philosophical framing, or long-term speculation.
+Sentence 1: Specific fact with number/name/date/scale.
+Sentence 2: What directly changes or who it immediately impacts.
+Sentence 3 (optional): One sharp contrast or surprising implication.
+
+Target density (this is the exact @technology style):
+  "OpenAI just signed a deal to provide GPT-4o to 90,000 federal workers — cutting $2B in consulting contracts. It makes AI the default interface for public services touching 300 million Americans."
+  "Netflix's $83B Warner Bros acquisition puts Harry Potter, DC, HBO, and CNN under one roof. It makes Netflix bigger than any single broadcaster in history."
 
 [blank line]
-ONE specific debate question that makes people stop scrolling.
-Pattern from @wealth: "Natural treasure means little without disciplined governance."
+ONE debate question under 12 words. Conversational, not formal.
 Pattern from @technology: "Would you trade cheaper subscription for delayed big game releases?"
-Keep it conversational, not formal.
+Pattern: specific trade-off, real choice, no vague philosophy.
 
 [blank line]
-SAVE/SHARE TRIGGER — one line before "Follow", matched to topic:
-- Finance/wealth/investments: "💾 Save this — these numbers compound over time."
-- Tech/AI topics: "📌 Save this — it ages well."
-- Viral/shocking/geopolitics: "🔁 Share this with someone who needs to see it."
-
 "Follow {config.CHANNEL_HANDLE} for daily stories worth sharing."
 
 [blank line]

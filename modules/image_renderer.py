@@ -77,6 +77,27 @@ def _fit_font(lines: List[str], loader, max_size: int, max_w: int) -> ImageFont.
     return loader(size)
 
 
+def _draw_words_alternating(draw: ImageDraw.ImageDraw, lines: list, font,
+                            text_y: int, colors: tuple, shadow: bool = True) -> int:
+    """Draw headline words alternating colors per word (@technology style). Returns final y."""
+    color_idx = 0
+    for line in lines:
+        words = line.split()
+        widths = [_tw(font, w) for w in words]
+        space_w = _tw(font, " ")
+        line_w = sum(widths) + space_w * (len(words) - 1)
+        x = (W - line_w) // 2
+        for i, (word, ww) in enumerate(zip(words, widths)):
+            color = colors[color_idx % 2]
+            if shadow:
+                draw.text((x + 3, text_y + 3), word, font=font, fill=BLACK)
+            draw.text((x, text_y), word, font=font, fill=color)
+            x += ww + space_w
+            color_idx += 1
+        text_y += font.size + 14
+    return text_y
+
+
 def _shadow_text(draw: ImageDraw.ImageDraw, xy, text: str, font, color, offset: int = 3):
     x, y = xy
     draw.text((x + offset, y + offset), text, font=font, fill=(0, 0, 0))
@@ -134,6 +155,21 @@ def _gradient_overlay(img: Image.Image,
     for y in range(H):
         t = y / H
         a = int(top_alpha + (bottom_alpha - top_alpha) * (t ** 0.65))
+        draw.line([(0, y), (W, y)], fill=(0, 0, 0, a))
+    return Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
+
+
+def _bottom_gradient_overlay(img: Image.Image, text_zone_pct: float = 0.48) -> Image.Image:
+    """@technology style: image fully visible at top, dark gradient only behind bottom text zone."""
+    ov   = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(ov)
+    text_start = int(H * (1 - text_zone_pct))
+    for y in range(H):
+        if y < text_start:
+            a = 0
+        else:
+            t = (y - text_start) / (H - text_start)
+            a = int((t ** 0.55) * 215)
         draw.line([(0, y), (W, y)], fill=(0, 0, 0, a))
     return Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
 
@@ -199,20 +235,21 @@ def _fetch_dalle3(query: str, topic: str) -> Optional[bytes]:
         return None
     try:
         from openai import OpenAI
-        client  = OpenAI(api_key=config.OPENAI_API_KEY)
-        prompt  = (
-            f"Dramatic editorial news photography: {query}. "
-            "Cinematic lighting, photorealistic, shallow depth of field, "
-            "dark moody background with subject in sharp focus. "
-            "ABSOLUTE TEXT PROHIBITION: Zero text of any kind. "
-            "No screens, monitors, newspapers, or text-bearing surfaces. "
-            "Photorealistic only."
+        client = OpenAI(api_key=config.OPENAI_API_KEY)
+        prompt = (
+            f"Cinematic composite editorial illustration: {query}. "
+            "Style: multiple scene elements seamlessly composited — dramatic lighting, "
+            "photorealistic textures combined with illustrative depth, "
+            "dark moody atmosphere, rich color contrast, professional magazine cover quality. "
+            "Combine relevant objects/people/places into one striking visual composition. "
+            "ABSOLUTE TEXT PROHIBITION: Zero text, labels, signs, numbers, or characters anywhere. "
+            "No screens, newspapers, monitors, or any text-bearing surface."
         )
-        resp    = client.images.generate(
+        resp = client.images.generate(
             model="gpt-image-1",
             prompt=prompt,
             size="1024x1024",
-            quality="standard",
+            quality="high",
             n=1,
         )
         b64 = resp.data[0].b64_json
@@ -281,97 +318,101 @@ def _prefetch_images(slides: list, topic: str,
 # ── Slide builders ────────────────────────────────────────────────────────────
 
 def _build_cover(slide: dict, topic: str, img: Image.Image) -> Image.Image:
-    """Cover: gradient overlay, solid header strip, topic badge, large headline."""
-    img  = _gradient_overlay(img, top_alpha=40, bottom_alpha=235)
+    """Cover: @technology style — bright image, bottom gradient only, word-level blue/white, body text."""
+    img  = _bottom_gradient_overlay(img, text_zone_pct=0.50)
     draw = ImageDraw.Draw(img)
 
-    brand_font = _anton(32)
-    badge_font = _oswald(22)
+    # Badge top-right — small, semi-transparent dark pill
+    badge_font = _oswald(20)
+    badge_text = topic.upper()
+    bw = _tw(badge_font, badge_text) + 18
+    draw.rectangle([(W - bw - 14, 14), (W - 14, 14 + 28)], fill=(0, 0, 0))
+    draw.text((W - bw - 5, 19), badge_text, font=badge_font, fill=WHITE)
 
-    # Solid black header strip
-    draw.rectangle([(0, 0), (W, HUD_H)], fill=BLACK)
-    draw.rectangle([(0, HUD_H - 4), (W, HUD_H)], fill=BLUE)
+    # Layout: calculate from bottom up
+    body      = slide.get("body", "").strip()
+    body_font = _oswald(26)
+    body_lines = _wrap_body(body, body_font, W - 60)[:4] if body else []
+    body_h     = len(body_lines) * (body_font.size + 7) + 14 if body_lines else 0
 
-    # Brand name left
-    draw.text((28, (HUD_H - brand_font.size) // 2),
-              BRAND_TEXT, font=brand_font, fill=WHITE)
+    swipe_font = _oswald(24)
+    swipe_txt  = "SWIPE FOR MORE >"
+    swipe_h    = swipe_font.size + 20
 
-    # Topic badge right
-    badge_text = topic.upper()[:20]
-    badge_w    = _tw(badge_font, badge_text) + 24
-    badge_x    = W - badge_w - 20
-    badge_y    = (HUD_H - 34) // 2
-    draw.rectangle([(badge_x, badge_y), (badge_x + badge_w, badge_y + 34)], fill=BLUE)
-    draw.text((badge_x + 12, badge_y + 6), badge_text, font=badge_font, fill=WHITE)
+    lines   = _parse_headline(slide["headline"])
+    h_font  = _fit_font(lines, _anton, max_size=155, max_w=W - 30)
+    block_h = len(lines) * (h_font.size + 14)
 
-    # Headline — large, centered, lower 45% of frame
-    lines  = _parse_headline(slide["headline"])
-    h_font = _fit_font(lines, _anton, max_size=160, max_w=W - 60)
-    line_h = h_font.size + 16
-    block_h = len(lines) * line_h
-    text_y  = max(int(H * 0.42), int(H * 0.70) - block_h // 2)
+    total   = block_h + body_h + swipe_h
+    text_y  = H - total - 36
 
-    for line in lines:
-        x = (W - _tw(h_font, line)) // 2
-        _shadow_text(draw, (x, text_y), line, h_font, WHITE)
-        text_y += h_font.size + 16
+    # Headline — alternating blue/white per word
+    text_y = _draw_words_alternating(draw, lines, h_font, text_y, (WHITE, BLUE))
+    text_y += 10
 
-    # Swipe footer
-    draw.rectangle([(0, H - 88), (W, H)], fill=BLACK)
-    draw.rectangle([(0, H - 88), (W, H - 84)], fill=BLUE)
-    footer_font = _oswald(40)
-    ft = "SWIPE FOR MORE >"
-    draw.text(((W - _tw(footer_font, ft)) // 2, H - 68),
-              ft, font=footer_font, fill=BLUE)
+    # Body text on slide
+    if body_lines:
+        for line in body_lines:
+            x = (W - _tw(body_font, line)) // 2
+            draw.text((x + 2, text_y + 2), line, font=body_font, fill=BLACK)
+            draw.text((x, text_y), line, font=body_font, fill=WHITE)
+            text_y += body_font.size + 7
+        text_y += 10
+
+    # Swipe prompt
+    draw.text(((W - _tw(swipe_font, swipe_txt)) // 2, text_y),
+              swipe_txt, font=swipe_font, fill=BLUE)
 
     return img
 
 
 def _build_content(slide: dict, img: Image.Image,
                    slide_num: int, total: int) -> Image.Image:
-    """Body slide: full-bleed photo, dark overlay, brand top-left, large headline, body."""
-    img  = _uniform_overlay(img, alpha=165)
+    """Body slide: bright image, bottom gradient only, word-level blue/white headline."""
+    img  = _bottom_gradient_overlay(img, text_zone_pct=0.60)
     draw = ImageDraw.Draw(img)
 
-    # Brand watermark — top left
-    brand_font = _anton(28)
-    bx, by     = 28, 22
+    # Brand watermark — top left, small dark pill for readability on bright image
+    brand_font = _oswald(22)
+    bx, by     = 18, 18
+    bw = _tw(brand_font, BRAND_TEXT) + 16
+    draw.rectangle([(bx - 6, by - 4), (bx + bw, by + brand_font.size + 4)],
+                   fill=(0, 0, 0, 180) if hasattr(Image, 'RGBA') else (0, 0, 0))
     draw.text((bx, by), BRAND_TEXT, font=brand_font, fill=WHITE)
-    # Underline accent
-    line_y = by + brand_font.size + 6
-    draw.rectangle([(bx, line_y), (bx + _tw(brand_font, BRAND_TEXT), line_y + 4)], fill=BLUE)
 
-    # Slide counter — top right
-    num_font = _oswald(28)
+    # Slide counter — top right pill
+    num_font = _oswald(22)
     num_txt  = f"{slide_num} / {total - 1}"
-    draw.text((W - _tw(num_font, num_txt) - 28, by + (brand_font.size - num_font.size) // 2),
-              num_txt, font=num_font, fill=BLUE)
+    nw = _tw(num_font, num_txt) + 16
+    nx = W - nw - 12
+    draw.rectangle([(nx - 6, by - 4), (nx + nw, by + num_font.size + 4)], fill=BLUE)
+    draw.text((nx, by), num_txt, font=num_font, fill=WHITE)
 
-    # Headline — centered, middle-to-lower area
-    lines  = _parse_headline(slide["headline"])
-    h_font = _fit_font(lines, _anton, max_size=118, max_w=W - 80)
-    line_h = h_font.size + 14
+    # Headline — bottom zone, word-level alternating blue/white
+    lines   = _parse_headline(slide["headline"])
+    h_font  = _fit_font(lines, _anton, max_size=118, max_w=W - 60)
+    line_h  = h_font.size + 14
     block_h = len(lines) * line_h
-    text_y  = max(int(H * 0.38), int(H * 0.60) - block_h // 2)
 
-    for line in lines:
-        x = (W - _tw(h_font, line)) // 2
-        _shadow_text(draw, (x, text_y), line, h_font, WHITE)
-        text_y += h_font.size + 14
-
-    # Accent separator
-    sep_y = text_y + 18
-    draw.rectangle([(80, sep_y), (W - 80, sep_y + 4)], fill=BLUE)
-    sep_y += 18
-
-    # Body text — alternating WHITE / BLUE lines
+    # Body text
     body = slide.get("body", "").strip()
-    if body:
-        body_font  = _oswald(30)
+    body_font  = _oswald(28)
+    body_lines = _wrap_body(body, body_font, W - 80)[:4] if body else []
+    body_h     = len(body_lines) * (body_font.size + 8) + 14 if body_lines else 0
+
+    total_h = block_h + body_h
+    text_y  = H - total_h - 50
+
+    text_y = _draw_words_alternating(draw, lines, h_font, text_y, (WHITE, BLUE))
+
+    if body_lines:
+        sep_y = text_y + 12
+        draw.rectangle([(80, sep_y), (W - 80, sep_y + 3)], fill=BLUE)
+        sep_y += 16
         body_colors = [WHITE, BLUE]
-        max_lines  = min(4, (H - 60 - sep_y) // (body_font.size + 8))
-        for idx, line in enumerate(_wrap_body(body, body_font, W - 100)[:max_lines]):
+        for idx, line in enumerate(body_lines):
             x = (W - _tw(body_font, line)) // 2
+            draw.text((x + 2, sep_y + 2), line, font=body_font, fill=BLACK)
             draw.text((x, sep_y), line, font=body_font, fill=body_colors[idx % 2])
             sep_y += body_font.size + 8
 
