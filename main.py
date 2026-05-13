@@ -5,6 +5,7 @@ Dry run:        python main.py --dry-run
 """
 
 import argparse
+import json
 import logging
 import sys
 import time
@@ -157,6 +158,9 @@ def run(dry_run: bool = False, story: dict = None):
         log.info("Rendering slides via PIL renderer...")
         image_paths = pil_renderer.render_carousel(post_data, story, slide_dir,
                                                    competitor_images=competitor_images)
+
+        # Save full post record alongside slides
+        _save_post_record(slide_dir, story, post_data, ts)
     except Exception as exc:
         log.error("Image rendering failed: %s", exc)
         db.update_post_status(post_id, "render_failed", error_msg=str(exc))
@@ -199,6 +203,35 @@ def run(dry_run: bool = False, story: dict = None):
     _save_counter(_load_counter() + 1)
     log.info("Cycle complete in %.1fs", time.time() - start)
     return True
+
+
+def _save_post_record(slide_dir: Path, story: dict, post_data: dict, ts: str):
+    """Save full post info to post_info.json inside the slide output folder."""
+    record = {
+        "timestamp":  ts,
+        "story": {
+            "title":   story.get("title", ""),
+            "summary": story.get("summary", ""),
+            "source":  story.get("source", ""),
+            "url":     story.get("url", ""),
+            "topic":   story.get("topic", ""),
+        },
+        "hook":     post_data.get("hook", ""),
+        "caption":  post_data.get("caption", ""),
+        "hashtags": post_data.get("hashtags", ""),
+        "slides": [
+            {
+                "slide":               i + 1,
+                "headline":            s.get("headline", ""),
+                "body":                s.get("body", ""),
+                "image_search_query":  s.get("image_search_query", ""),
+            }
+            for i, s in enumerate(post_data.get("slides", []))
+        ],
+    }
+    out = slide_dir / "post_info.json"
+    out.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
+    log.info("Post record saved → %s", out)
 
 
 def _print_preview(post_data: dict, story: dict):
