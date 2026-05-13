@@ -74,8 +74,12 @@ def _run_analytics_pull():
 
 # ── Pipeline ───────────────────────────────────────────────────────────────
 
-def run(dry_run: bool = False):
-    """Execute one full post cycle."""
+def run(dry_run: bool = False, story: dict = None):
+    """Execute one full post cycle.
+
+    story: optional pre-built story dict (e.g. from Telegram bot).
+           If None, auto-research picks the trending story.
+    """
     start   = time.time()
     dry_run = dry_run or config.DRY_RUN
     tag     = "[DRY RUN] " if dry_run else ""
@@ -92,13 +96,16 @@ def run(dry_run: bool = False):
         _run_analytics_pull()
 
     # 1. Find today's hottest trending story ────────────────────────────────
-    log.info("Searching Google Trends for hottest topic...")
-    story = pick_trending_story()
-    if not story:
-        msg = "No usable story found — aborting cycle"
-        log.error(msg)
-        send_error_notification(msg)
-        return False
+    if story is not None:
+        log.info("Using injected story: %s", story.get("title", "")[:60])
+    else:
+        log.info("Searching Google Trends for hottest topic...")
+        story = pick_trending_story()
+        if not story:
+            msg = "No usable story found — aborting cycle"
+            log.error(msg)
+            send_error_notification(msg)
+            return False
 
     log.info("Topic   : %s | Source: %s", story["topic"], story["source"])
     log.info("Headline: %s", story["title"][:80])
@@ -126,8 +133,18 @@ def run(dry_run: bool = False):
     ts        = datetime.now().strftime("%Y%m%d_%H%M%S")
     slide_dir = config.OUTPUT_DIR / ts
     try:
+        competitor_images = []
+        try:
+            from modules.viral_scraper import get_competitor_images
+            competitor_images = get_competitor_images(max_images=12)
+            if competitor_images:
+                log.info("Loaded %d competitor images for backgrounds", len(competitor_images))
+        except Exception:
+            pass
+
         log.info("Rendering slides via PIL renderer...")
-        image_paths = pil_renderer.render_carousel(post_data, story, slide_dir)
+        image_paths = pil_renderer.render_carousel(post_data, story, slide_dir,
+                                                   competitor_images=competitor_images)
     except Exception as exc:
         log.error("Image rendering failed: %s", exc)
         db.update_post_status(post_id, "render_failed", error_msg=str(exc))

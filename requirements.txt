@@ -4,8 +4,9 @@
 # HTTP
 requests>=2.32.3
 
-# AI Content Generation + Image Generation (OpenAI GPT-4o + DALL-E 3)
+# AI Content Generation (OpenAI GPT-4o) + Image Generation (Replicate FLUX)
 openai>=1.0.0
+replicate>=0.34.0
 
 # News Fetching
 feedparser>=6.0.11

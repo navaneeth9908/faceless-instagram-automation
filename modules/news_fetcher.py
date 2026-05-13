@@ -19,7 +19,7 @@ import feedparser
 import requests
 
 import config
-from modules.logger import is_headline_used, mark_headline_used
+from modules.logger import is_headline_used, mark_headline_used, is_topic_on_cooldown, mark_topic_used, get_recent_topics
 
 log = logging.getLogger(__name__)
 
@@ -122,21 +122,22 @@ def _openai_viral_hunt() -> List[dict]:
         from openai import OpenAI
         client = OpenAI(api_key=config.OPENAI_API_KEY)
 
+        recent = get_recent_topics(days=3)
+        avoid_clause = (
+            f" AVOID topics already covered recently: {', '.join(recent)}." if recent else ""
+        )
+
         prompt = (
             "Search the web right now and find the 5 most viral, shocking, and widely-discussed "
-            "news stories happening TODAY. Prioritise in this order: "
-            "(1) Breaking news from top tech companies — SpaceX, Meta, Google, Microsoft, Amazon, Apple, "
-            "Tesla, Nvidia, OpenAI, Anthropic, Netflix, Uber, Samsung, xAI; "
-            "(2) Major AI breakthroughs or product launches, including from Indian AI startups; "
-            "(3) Big investment rounds, startup funding news, venture capital deals, or IPOs — "
-            "especially Indian startups raising Series A/B/C or reaching unicorn status; "
-            "(4) Geopolitical crises or shocking world events; "
-            "(5) Scientific discoveries; "
-            "(6) Anything going massively viral on social media with millions of reactions. "
-            "Return ONLY a JSON array (no markdown, no fences) with these fields:\n"
+            "news stories happening TODAY. Pick stories from DIVERSE topic categories — do NOT "
+            "cluster them all around AI or Indian startups. Mix across: tech company news, "
+            "geopolitics, science discoveries, wealth/business, viral human interest, "
+            "space, health, environment, and AI breakthroughs."
+            + avoid_clause +
+            " Return ONLY a JSON array (no markdown, no fences) with these fields:\n"
             '[{"title":"exact headline","summary":"2-3 sentences with specific facts numbers names",'
             '"source":"outlet name","url":"article URL",'
-            '"topic":"artificial intelligence|technology|geopolitics|science|investments|Indian startups|Indian AI"}]'
+            '"topic":"artificial intelligence|technology|geopolitics|science breakthrough|investments|Indian startups|Indian AI|wealth and money|viral story|history and facts|nature and environment|big tech"}]'
         )
 
         resp = client.responses.create(
@@ -366,19 +367,27 @@ def pick_trending_story() -> Optional[dict]:
     Tries: OpenAI web search → Reddit hot → Google News RSS → NewsAPI.
     Topic selection is biased toward what's currently viral on competitor accounts.
     """
-    # 1. OpenAI web search (live web browsing)
+    # 1. OpenAI web search (live web browsing) — skip stories on cooldown topics
     stories = _openai_viral_hunt()
-    if stories:
-        story = stories[0]
+    for story in stories:
+        topic = story.get("topic", "technology")
+        if is_topic_on_cooldown(topic):
+            log.info("Skipping OpenAI story (topic '%s' on cooldown): %s", topic, story["title"][:60])
+            continue
         mark_headline_used(story["title"])
+        mark_topic_used(topic)
         log.info("VIRAL (OpenAI web search): %s", story["title"][:80])
         return story
 
     # 2. Reddit viral posts
     stories = _reddit_viral()
-    if stories:
-        story = _enrich_reddit(stories[0])
+    for story in stories:
+        topic = story.get("topic", "viral story")
+        if is_topic_on_cooldown(topic):
+            continue
+        story = _enrich_reddit(story)
         mark_headline_used(story["title"])
+        mark_topic_used(topic)
         log.info("VIRAL (Reddit): %s", story["title"][:80])
         return story
 
@@ -390,11 +399,18 @@ def pick_trending_story() -> Optional[dict]:
     except Exception:
         idx = 0
     topic_order = _viral_topic_order()
-    topic = topic_order[idx % len(topic_order)]
+    # Skip topics on cooldown
+    for i in range(len(topic_order)):
+        topic = topic_order[(idx + i) % len(topic_order)]
+        if not is_topic_on_cooldown(topic):
+            break
+    else:
+        topic = topic_order[idx % len(topic_order)]  # all on cooldown, just use next
     log.info("Topic selected (viral-biased): %s", topic)
     story = _from_rss(topic) or _from_newsapi(topic)
     if story:
         mark_headline_used(story["title"])
+        mark_topic_used(topic)
     return story
 
 

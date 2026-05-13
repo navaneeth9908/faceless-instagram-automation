@@ -41,3 +41,6 @@ desktop.ini
 # ── Fonts (large binaries, downloadable) ───────────────────────
 fonts/*.ttf
 fonts/*.otf
+
+# -- Playwright MCP logs --
+.playwright-mcp/

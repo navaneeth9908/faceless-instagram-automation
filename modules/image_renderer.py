@@ -69,7 +69,7 @@ def _tw(font, text: str) -> int:
 
 def _fit_font(lines: List[str], loader, max_size: int, max_w: int) -> ImageFont.FreeTypeFont:
     size = max_size
-    while size > 40:
+    while size > 52:
         font = loader(size)
         if all(_tw(font, ln) <= max_w for ln in lines):
             return font
@@ -94,7 +94,7 @@ def _draw_words_alternating(draw: ImageDraw.ImageDraw, lines: list, font,
             draw.text((x, text_y), word, font=font, fill=color)
             x += ww + space_w
             color_idx += 1
-        text_y += font.size + 14
+        text_y += font.size + 18
     return text_y
 
 
@@ -226,36 +226,49 @@ def _build_image_prompt(query: str, topic: str = "") -> str:
     return (
         f"Editorial news photography: {query}. "
         "Cinematic lighting, photorealistic, shallow depth of field, dark moody background. "
-        "ABSOLUTE TEXT PROHIBITION: Zero text anywhere. No screens or text-bearing surfaces."
+        "No text, signs, or labels anywhere."
     )
 
 
-def _fetch_dalle3(query: str, topic: str) -> Optional[bytes]:
-    if not config.OPENAI_API_KEY:
+def _fetch_replicate_gpt_image(query: str, topic: str) -> Optional[bytes]:
+    """openai/gpt-image-2 via Replicate — high-fidelity photorealistic images."""
+    if not config.REPLICATE_API_TOKEN:
         return None
     try:
-        from openai import OpenAI
-        client = OpenAI(api_key=config.OPENAI_API_KEY)
+        import replicate
+        import os
+        os.environ["REPLICATE_API_TOKEN"] = config.REPLICATE_API_TOKEN
+
         prompt = (
-            f"Cinematic composite editorial illustration: {query}. "
-            "Style: multiple scene elements seamlessly composited — dramatic lighting, "
-            "photorealistic textures combined with illustrative depth, "
-            "dark moody atmosphere, rich color contrast, professional magazine cover quality. "
-            "Combine relevant objects/people/places into one striking visual composition. "
-            "ABSOLUTE TEXT PROHIBITION: Zero text, labels, signs, numbers, or characters anywhere. "
-            "No screens, newspapers, monitors, or any text-bearing surface."
+            f"Photorealistic editorial news photograph: {query}. "
+            "Cinematic lighting, shallow depth of field, professional magazine quality, "
+            "dramatic color grading, dark moody atmosphere. "
+            "No text, signs, labels, banners, newspapers, screens, or any readable characters anywhere."
         )
-        resp = client.images.generate(
-            model="gpt-image-1",
-            prompt=prompt,
-            size="1024x1024",
-            quality="high",
-            n=1,
+        output = replicate.run(
+            "openai/gpt-image-2",
+            input={
+                "prompt":        prompt,
+                "size":          "1024x1536",
+                "quality":       "high",
+                "output_format": "jpg",
+                "n":             1,
+            },
         )
-        b64 = resp.data[0].b64_json
-        return base64.b64decode(b64) if b64 else None
+        # output is a FileOutput, URL string, or list thereof
+        if hasattr(output, "__iter__") and not isinstance(output, (str, bytes)):
+            items = list(output)
+            raw = items[0].read() if hasattr(items[0], "read") else None
+            if raw:
+                return raw
+            url = str(items[0])
+        else:
+            url = str(output)
+        resp = http_requests.get(url, timeout=60)
+        resp.raise_for_status()
+        return resp.content
     except Exception as exc:
-        log.warning("gpt-image-1 failed (%s)", exc)
+        log.warning("Replicate gpt-image-2 failed (%s)", exc)
         return None
 
 
@@ -279,16 +292,45 @@ def _gradient_bg(tw: int = W, th: int = H) -> Image.Image:
     return img
 
 
-_used_ids_lock = threading.Lock()
+_used_ids_lock   = threading.Lock()
+_comp_imgs_lock  = threading.Lock()
+
+
+def _fetch_competitor(pool: list, used_set: set) -> Optional[bytes]:
+    """Pick a random unused competitor image from local cache."""
+    with _comp_imgs_lock:
+        available = [p for p in pool if p not in used_set]
+        if not available:
+            available = pool[:]  # allow reuse once exhausted
+        if not available:
+            return None
+        path = random.choice(available)
+        used_set.add(path)
+    try:
+        return open(path, "rb").read()
+    except Exception:
+        return None
 
 
 def _load_image(query: str, topic: str, used_ids: set,
+                competitor_pool: list = None, comp_used: set = None,
                 tw: int = W, th: int = H) -> Image.Image:
-    """gpt-image-1 primary — Unsplash/Pexels fallback if API fails."""
-    raw = _fetch_dalle3(query, topic)
+    """Competitor image first → FLUX 1.1 Pro (Replicate) → Unsplash/Pexels → gradient."""
+    raw = None
+
+    # 1. Competitor images from local cache (scraped from viral competitor posts)
+    if competitor_pool:
+        raw = _fetch_competitor(competitor_pool, comp_used or set())
+
+    # 2. gpt-image-2 via Replicate
+    if not raw:
+        raw = _fetch_replicate_gpt_image(query, topic)
+
+    # 3. Stock photo fallbacks
     if not raw:
         with _used_ids_lock:
             raw = _fetch_unsplash(query, used_ids) or _fetch_pexels(query, used_ids)
+
     if raw:
         try:
             return _fill_crop(Image.open(io.BytesIO(raw)).convert("RGB"), tw, th)
@@ -297,12 +339,15 @@ def _load_image(query: str, topic: str, used_ids: set,
     return _gradient_bg(tw, th)
 
 
-def _prefetch_images(slides: list, topic: str,
-                     used_ids: set) -> Dict[int, Image.Image]:
+def _prefetch_images(slides: list, topic: str, used_ids: set,
+                     competitor_pool: list = None) -> Dict[int, Image.Image]:
+    comp_used: set = set()
+
     def fetch_one(idx_slide):
         idx, slide = idx_slide
         query = slide.get("image_search_query", topic)
-        img   = _load_image(query, topic, used_ids)
+        img   = _load_image(query, topic, used_ids,
+                            competitor_pool=competitor_pool, comp_used=comp_used)
         log.info("  Image %d/%d ready", idx + 1, len(slides))
         return idx, img
 
@@ -323,25 +368,25 @@ def _build_cover(slide: dict, topic: str, img: Image.Image) -> Image.Image:
     draw = ImageDraw.Draw(img)
 
     # Badge top-right — small, semi-transparent dark pill
-    badge_font = _oswald(20)
+    badge_font = _oswald(26)
     badge_text = topic.upper()
-    bw = _tw(badge_font, badge_text) + 18
-    draw.rectangle([(W - bw - 14, 14), (W - 14, 14 + 28)], fill=(0, 0, 0))
-    draw.text((W - bw - 5, 19), badge_text, font=badge_font, fill=WHITE)
+    bw = _tw(badge_font, badge_text) + 20
+    draw.rectangle([(W - bw - 14, 14), (W - 14, 14 + 34)], fill=(0, 0, 0))
+    draw.text((W - bw - 5, 17), badge_text, font=badge_font, fill=WHITE)
 
     # Layout: calculate from bottom up
     body      = slide.get("body", "").strip()
-    body_font = _oswald(26)
+    body_font = _oswald(31)
     body_lines = _wrap_body(body, body_font, W - 60)[:4] if body else []
-    body_h     = len(body_lines) * (body_font.size + 7) + 14 if body_lines else 0
+    body_h     = len(body_lines) * (body_font.size + 9) + 14 if body_lines else 0
 
-    swipe_font = _oswald(24)
+    swipe_font = _oswald(29)
     swipe_txt  = "SWIPE FOR MORE >"
     swipe_h    = swipe_font.size + 20
 
     lines   = _parse_headline(slide["headline"])
-    h_font  = _fit_font(lines, _anton, max_size=155, max_w=W - 30)
-    block_h = len(lines) * (h_font.size + 14)
+    h_font  = _fit_font(lines, _anton, max_size=165, max_w=W - 40)
+    block_h = len(lines) * (h_font.size + 18)
 
     total   = block_h + body_h + swipe_h
     text_y  = H - total - 36
@@ -356,8 +401,8 @@ def _build_cover(slide: dict, topic: str, img: Image.Image) -> Image.Image:
             x = (W - _tw(body_font, line)) // 2
             draw.text((x + 2, text_y + 2), line, font=body_font, fill=BLACK)
             draw.text((x, text_y), line, font=body_font, fill=WHITE)
-            text_y += body_font.size + 7
-        text_y += 10
+            text_y += body_font.size + 9
+        text_y += 12
 
     # Swipe prompt
     draw.text(((W - _tw(swipe_font, swipe_txt)) // 2, text_y),
@@ -373,32 +418,32 @@ def _build_content(slide: dict, img: Image.Image,
     draw = ImageDraw.Draw(img)
 
     # Brand watermark — top left, small dark pill for readability on bright image
-    brand_font = _oswald(22)
+    brand_font = _oswald(30)
     bx, by     = 18, 18
-    bw = _tw(brand_font, BRAND_TEXT) + 16
-    draw.rectangle([(bx - 6, by - 4), (bx + bw, by + brand_font.size + 4)],
+    bw = _tw(brand_font, BRAND_TEXT) + 20
+    draw.rectangle([(bx - 6, by - 4), (bx + bw, by + brand_font.size + 8)],
                    fill=(0, 0, 0, 180) if hasattr(Image, 'RGBA') else (0, 0, 0))
     draw.text((bx, by), BRAND_TEXT, font=brand_font, fill=WHITE)
 
     # Slide counter — top right pill
-    num_font = _oswald(22)
+    num_font = _oswald(30)
     num_txt  = f"{slide_num} / {total - 1}"
-    nw = _tw(num_font, num_txt) + 16
+    nw = _tw(num_font, num_txt) + 20
     nx = W - nw - 12
-    draw.rectangle([(nx - 6, by - 4), (nx + nw, by + num_font.size + 4)], fill=BLUE)
+    draw.rectangle([(nx - 6, by - 4), (nx + nw, by + num_font.size + 8)], fill=BLUE)
     draw.text((nx, by), num_txt, font=num_font, fill=WHITE)
 
     # Headline — bottom zone, word-level alternating blue/white
     lines   = _parse_headline(slide["headline"])
-    h_font  = _fit_font(lines, _anton, max_size=118, max_w=W - 60)
-    line_h  = h_font.size + 14
+    h_font  = _fit_font(lines, _anton, max_size=132, max_w=W - 60)
+    line_h  = h_font.size + 18
     block_h = len(lines) * line_h
 
     # Body text
     body = slide.get("body", "").strip()
-    body_font  = _oswald(28)
+    body_font  = _oswald(33)
     body_lines = _wrap_body(body, body_font, W - 80)[:4] if body else []
-    body_h     = len(body_lines) * (body_font.size + 8) + 14 if body_lines else 0
+    body_h     = len(body_lines) * (body_font.size + 10) + 16 if body_lines else 0
 
     total_h = block_h + body_h
     text_y  = H - total_h - 50
@@ -406,15 +451,15 @@ def _build_content(slide: dict, img: Image.Image,
     text_y = _draw_words_alternating(draw, lines, h_font, text_y, (WHITE, BLUE))
 
     if body_lines:
-        sep_y = text_y + 12
+        sep_y = text_y + 14
         draw.rectangle([(80, sep_y), (W - 80, sep_y + 3)], fill=BLUE)
-        sep_y += 16
+        sep_y += 18
         body_colors = [WHITE, BLUE]
         for idx, line in enumerate(body_lines):
             x = (W - _tw(body_font, line)) // 2
             draw.text((x + 2, sep_y + 2), line, font=body_font, fill=BLACK)
             draw.text((x, sep_y), line, font=body_font, fill=body_colors[idx % 2])
-            sep_y += body_font.size + 8
+            sep_y += body_font.size + 10
 
     return img
 
@@ -434,7 +479,7 @@ def _build_cta(slide: dict, img: Image.Image) -> Image.Image:
     draw = ImageDraw.Draw(img)
 
     # Brand watermark top right
-    brand_font = _anton(30)
+    brand_font = _anton(34)
     bw = _tw(brand_font, BRAND_TEXT)
     draw.text((W - bw - 24, 24), BRAND_TEXT, font=brand_font, fill=WHITE)
     draw.rectangle([(W - bw - 24, 24 + brand_font.size + 6),
@@ -442,8 +487,8 @@ def _build_cta(slide: dict, img: Image.Image) -> Image.Image:
 
     # Rotating CTA text — centered
     cta_lines = random.choice(_CTA_VARIANTS)
-    h_font    = _fit_font(cta_lines, _anton, max_size=116, max_w=W - 60)
-    line_h    = h_font.size + 16
+    h_font    = _fit_font(cta_lines, _anton, max_size=122, max_w=W - 60)
+    line_h    = h_font.size + 18
     block_h   = len(cta_lines) * line_h
     text_y    = (H - block_h) // 2 - 30
 
@@ -458,9 +503,9 @@ def _build_cta(slide: dict, img: Image.Image) -> Image.Image:
     draw.rectangle([(120, text_y + 14), (W - 120, text_y + 18)], fill=BLUE)
 
     # Channel handle at bottom
-    handle_font = _oswald(44)
+    handle_font = _oswald(58)
     hw = _tw(handle_font, config.CHANNEL_HANDLE)
-    draw.text(((W - hw) // 2, H - 110),
+    draw.text(((W - hw) // 2, H - 120),
               config.CHANNEL_HANDLE, font=handle_font, fill=BLUE)
 
     return img
@@ -468,15 +513,20 @@ def _build_cta(slide: dict, img: Image.Image) -> Image.Image:
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
-def render_carousel(post: dict, story: dict, output_dir: Path) -> List[Path]:
+def render_carousel(post: dict, story: dict, output_dir: Path,
+                    competitor_images: list = None) -> List[Path]:
     slides     = post["slides"]
     total      = len(slides)
     topic      = story["topic"]
     output_dir.mkdir(parents=True, exist_ok=True)
     used_ids   = set()
 
+    if competitor_images:
+        log.info("Using %d competitor images as backgrounds", len(competitor_images))
+
     log.info("Fetching %d background images in parallel...", total)
-    bg_images = _prefetch_images(slides, topic, used_ids)
+    bg_images = _prefetch_images(slides, topic, used_ids,
+                                 competitor_pool=competitor_images or [])
 
     paths = []
     for i, slide in enumerate(slides):

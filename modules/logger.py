@@ -43,6 +43,12 @@ def init_db():
                 added_at      TEXT NOT NULL
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS used_topics (
+                topic      TEXT PRIMARY KEY,
+                used_at    TEXT NOT NULL
+            )
+        """)
         # Migration: add columns that may not exist in older DB versions
         for col, defn in [
             ("likes",    "INTEGER DEFAULT 0"),
@@ -96,6 +102,39 @@ def update_post_status(post_id: int, status: str, post_url: str = "", error_msg:
         )
         conn.commit()
     log.info("Post #%d → %s", post_id, status)
+
+
+def is_topic_on_cooldown(topic: str, cooldown_days: int = 3) -> bool:
+    """Return True if this topic was used within cooldown_days."""
+    from datetime import timedelta
+    cutoff = (datetime.utcnow() - timedelta(days=cooldown_days)).isoformat()
+    with _get_conn() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM used_topics WHERE topic = ? AND used_at > ?",
+            (topic.lower(), cutoff),
+        ).fetchone()
+    return row is not None
+
+
+def mark_topic_used(topic: str):
+    with _get_conn() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO used_topics (topic, used_at) VALUES (?, ?)",
+            (topic.lower(), _now()),
+        )
+        conn.commit()
+
+
+def get_recent_topics(days: int = 7) -> list:
+    """Return list of topics used in the last N days."""
+    from datetime import timedelta
+    cutoff = (datetime.utcnow() - timedelta(days=days)).isoformat()
+    with _get_conn() as conn:
+        rows = conn.execute(
+            "SELECT topic FROM used_topics WHERE used_at > ? ORDER BY used_at DESC",
+            (cutoff,),
+        ).fetchall()
+    return [r["topic"] for r in rows]
 
 
 def get_recent_posts(limit: int = 10) -> list:

@@ -17,6 +17,7 @@ import config
 log = logging.getLogger(__name__)
 
 INTEL_FILE   = config.BASE_DIR / "data" / "viral_intel.json"
+IMAGES_DIR   = config.BASE_DIR / "data" / "competitor_images"
 APIFY_ACTOR  = "apify~instagram-scraper"
 APIFY_BASE   = "https://api.apify.com/v2"
 POSTS_PER_ACCOUNT = 20
@@ -296,13 +297,14 @@ def scrape_and_cache() -> dict:
         "top_hooks":  hooks,
         "top_posts": [
             {
-                "account":  p.get("ownerUsername", ""),
-                "caption":  (p.get("caption") or "")[:300],
-                "likes":    p.get("likesCount", 0),
-                "comments": p.get("commentsCount", 0),
-                "score":    round(p["_score"], 1),
-                "type":     p.get("type", ""),
-                "url":      p.get("url", ""),
+                "account":     p.get("ownerUsername", ""),
+                "caption":     (p.get("caption") or "")[:300],
+                "likes":       p.get("likesCount", 0),
+                "comments":    p.get("commentsCount", 0),
+                "score":       round(p["_score"], 1),
+                "type":        p.get("type", ""),
+                "url":         p.get("url", ""),
+                "display_url": p.get("displayUrl") or p.get("videoThumbnailUrl") or "",
             }
             for p in top_posts[:10]
         ],
@@ -311,4 +313,38 @@ def scrape_and_cache() -> dict:
     INTEL_FILE.parent.mkdir(parents=True, exist_ok=True)
     INTEL_FILE.write_text(json.dumps(intel, indent=2), encoding="utf-8")
     log.info("Viral intel saved — %d topics, %d hooks", len(topics), len(hooks))
+
+    # Download competitor images for offline use in carousel backgrounds
+    _download_competitor_images(intel["top_posts"])
+
     return intel
+
+
+def _download_competitor_images(top_posts: list) -> None:
+    """Download and cache competitor post images to data/competitor_images/."""
+    IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+    for i, post in enumerate(top_posts):
+        display_url = post.get("display_url", "")
+        if not display_url:
+            continue
+        account = post.get("account", "unknown")
+        fname = f"{account}_{i:02d}.jpg"
+        fpath = IMAGES_DIR / fname
+        if fpath.exists():
+            continue
+        try:
+            resp = requests.get(display_url, timeout=15,
+                                headers={"User-Agent": "Mozilla/5.0"})
+            if resp.status_code == 200 and len(resp.content) > 5000:
+                fpath.write_bytes(resp.content)
+                log.info("Competitor image saved: %s", fname)
+        except Exception as exc:
+            log.debug("Could not download competitor image %s: %s", fname, exc)
+
+
+def get_competitor_images(max_images: int = 12) -> list:
+    """Return list of local competitor image file paths for use as carousel backgrounds."""
+    if not IMAGES_DIR.exists():
+        return []
+    paths = sorted(IMAGES_DIR.glob("*.jpg"))
+    return [str(p) for p in paths[:max_images]]

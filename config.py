@@ -19,9 +19,12 @@ DB_PATH = BASE_DIR / "data" / "posts.db"
 for d in [ASSETS_DIR, FONTS_DIR, OUTPUT_DIR, DB_PATH.parent]:
     d.mkdir(parents=True, exist_ok=True)
 
-# ── OpenAI (content generation + DALL-E 3 images) ─────────────────────────
+# ── OpenAI (content generation + text) ────────────────────────────────────
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_TEXT_MODEL = "gpt-4o"
+
+# ── Replicate (FLUX 1.1 Pro image generation) ──────────────────────────────
+REPLICATE_API_TOKEN = os.getenv("REPLICATE_API_TOKEN", "")
 
 # ── News APIs ──────────────────────────────────────────────────────────────
 NEWS_API_KEY = os.getenv("NEWS_API_KEY", "")
@@ -80,8 +83,13 @@ BLOTATO_FB_PAGE_ID = os.getenv("BLOTATO_FB_PAGE_ID", "")
 SLACK_BOT_TOKEN = os.getenv("SLACK_BOT_TOKEN", "")
 SLACK_CHANNEL = os.getenv("SLACK_CHANNEL", "#smart-content-hub")
 
+# ── Telegram Bot ───────────────────────────────────────────────────────────
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_CHAT_ID   = os.getenv("TELEGRAM_CHAT_ID", "")
+
 # ── Schedule ───────────────────────────────────────────────────────────────
 MORNING_POST_TIME = os.getenv("MORNING_POST_TIME", "08:00")
+MIDDAY_POST_TIME  = os.getenv("MIDDAY_POST_TIME",  "12:00")
 EVENING_POST_TIME = os.getenv("EVENING_POST_TIME", "19:00")
 
 # ── Channel Branding ───────────────────────────────────────────────────────
