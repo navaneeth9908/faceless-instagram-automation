@@ -24,6 +24,7 @@ import config
 import modules.logger as db
 from modules.news_fetcher import pick_trending_story
 from modules.content_generator import generate_post
+from modules.logger import is_headline_used, is_url_used, mark_headline_used, mark_topic_used
 import modules.image_renderer as pil_renderer
 from modules.blotato_poster import post_all_platforms
 from modules.slack_notifier import send_post_notification, send_error_notification
@@ -98,6 +99,17 @@ def run(dry_run: bool = False, story: dict = None):
     # 1. Find today's hottest trending story ────────────────────────────────
     if story is not None:
         log.info("Using injected story: %s", story.get("title", "")[:60])
+        # Dedup check for injected stories (Telegram bot path)
+        title = story.get("title", "")
+        url   = story.get("url", "")
+        if is_headline_used(title):
+            msg = f"Duplicate headline — already posted: {title[:60]}"
+            log.warning(msg)
+            return False
+        if is_url_used(url):
+            msg = f"Duplicate URL — already posted: {url[:80]}"
+            log.warning(msg)
+            return False
     else:
         log.info("Searching Google Trends for hottest topic...")
         story = pick_trending_story()
@@ -156,6 +168,8 @@ def run(dry_run: bool = False, story: dict = None):
         log.info("DRY RUN — skipping Instagram upload")
         log.info("Slides saved to: %s", slide_dir)
         db.update_post_status(post_id, "dry_run")
+        mark_headline_used(story["title"])
+        mark_topic_used(story["topic"])
         _save_counter(_load_counter() + 1)
         _print_preview(post_data, story)
         return True
@@ -175,7 +189,11 @@ def run(dry_run: bool = False, story: dict = None):
         send_error_notification(f"Blotato posting failed: {exc}", story)
         return False
 
-    # 7. Slack notification ─────────────────────────────────────────────────
+    # 7. Mark story as used (ensures injected stories are tracked too) ────────
+    mark_headline_used(story["title"])
+    mark_topic_used(story["topic"])
+
+    # 8. Slack notification ─────────────────────────────────────────────────
     send_post_notification(story, post_url, slide_count=len(image_paths))
 
     _save_counter(_load_counter() + 1)

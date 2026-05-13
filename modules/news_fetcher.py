@@ -418,6 +418,7 @@ def fetch_story(topic: str, trending_keyword: str = "") -> Optional[dict]:
     story = _from_rss(topic, trending_keyword) or _from_newsapi(topic, trending_keyword)
     if story:
         mark_headline_used(story["title"])
+        mark_topic_used(topic)
     return story
 
 

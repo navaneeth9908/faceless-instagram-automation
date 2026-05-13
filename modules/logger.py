@@ -104,7 +104,18 @@ def update_post_status(post_id: int, status: str, post_url: str = "", error_msg:
     log.info("Post #%d → %s", post_id, status)
 
 
-def is_topic_on_cooldown(topic: str, cooldown_days: int = 3) -> bool:
+def is_url_used(url: str) -> bool:
+    """Return True if this news URL has already been posted."""
+    if not url:
+        return False
+    with _get_conn() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM posts WHERE news_url = ? AND status = 'posted'", (url,)
+        ).fetchone()
+    return row is not None
+
+
+def is_topic_on_cooldown(topic: str, cooldown_days: int = 7) -> bool:
     """Return True if this topic was used within cooldown_days."""
     from datetime import timedelta
     cutoff = (datetime.utcnow() - timedelta(days=cooldown_days)).isoformat()
