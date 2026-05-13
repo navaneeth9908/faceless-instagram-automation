@@ -17,7 +17,6 @@ import logging
 import random
 import re
 import threading
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -249,8 +248,8 @@ def _fetch_replicate_gpt_image(query: str, topic: str) -> Optional[bytes]:
             "openai/gpt-image-2",
             input={
                 "prompt":        prompt,
-                "size":          "1024x1536",
-                "quality":       "high",
+                "size":          "1024x1024",
+                "quality":       "standard",
                 "output_format": "jpg",
                 "n":             1,
             },
@@ -342,21 +341,13 @@ def _load_image(query: str, topic: str, used_ids: set,
 def _prefetch_images(slides: list, topic: str, used_ids: set,
                      competitor_pool: list = None) -> Dict[int, Image.Image]:
     comp_used: set = set()
-
-    def fetch_one(idx_slide):
-        idx, slide = idx_slide
+    images: Dict[int, Image.Image] = {}
+    for idx, slide in enumerate(slides):
         query = slide.get("image_search_query", topic)
         img   = _load_image(query, topic, used_ids,
                             competitor_pool=competitor_pool, comp_used=comp_used)
         log.info("  Image %d/%d ready", idx + 1, len(slides))
-        return idx, img
-
-    images: Dict[int, Image.Image] = {}
-    with ThreadPoolExecutor(max_workers=len(slides)) as ex:
-        futures = {ex.submit(fetch_one, (i, s)): i for i, s in enumerate(slides)}
-        for f in as_completed(futures):
-            idx, img = f.result()
-            images[idx] = img
+        images[idx] = img
     return images
 
 
@@ -532,7 +523,7 @@ def render_carousel(post: dict, story: dict, output_dir: Path,
     for i, slide in enumerate(slides):
         is_cover = (i == 0)
         is_cta   = (i == total - 1)
-        bg       = bg_images[i]
+        bg       = bg_images.pop(i)  # free memory as we go
 
         if is_cover:
             img = _build_cover(slide, topic, bg)
@@ -541,8 +532,11 @@ def render_carousel(post: dict, story: dict, output_dir: Path,
         else:
             img = _build_content(slide, bg, slide_num=i + 1, total=total)
 
+        del bg  # release background before saving
+
         p = output_dir / f"slide_{i+1:02d}.jpg"
         img.save(str(p), "JPEG", quality=92, optimize=True)
+        img.close()
         paths.append(p)
         log.info("Slide %d/%d → %s", i + 1, total, p.name)
 
