@@ -63,7 +63,6 @@ def _parse_time(t: str):
 
 def main():
     morning_h, morning_m = _parse_time(config.MORNING_POST_TIME)
-    midday_h,  midday_m  = _parse_time(config.MIDDAY_POST_TIME)
     evening_h, evening_m = _parse_time(config.EVENING_POST_TIME)
 
     scheduler = BlockingScheduler(timezone="America/New_York")  # Change to your timezone
@@ -82,15 +81,6 @@ def main():
         CronTrigger(hour=morning_h, minute=morning_m),
         id="morning_post",
         name=f"Morning Post ({config.MORNING_POST_TIME})",
-        max_instances=1,
-        misfire_grace_time=300,
-    )
-
-    scheduler.add_job(
-        _run_post,
-        CronTrigger(hour=midday_h, minute=midday_m),
-        id="midday_post",
-        name=f"Midday Post ({config.MIDDAY_POST_TIME})",
         max_instances=1,
         misfire_grace_time=300,
     )
@@ -117,7 +107,6 @@ def main():
     print(Fore.CYAN + "=" * 60)
     print(Fore.MAGENTA + f"  [VI] Viral scrape  -> 06:00 (cached 72h)")
     print(Fore.GREEN + f"  [AM] Morning post  -> {config.MORNING_POST_TIME}")
-    print(Fore.GREEN + f"  [MD] Midday post   -> {config.MIDDAY_POST_TIME}")
     print(Fore.GREEN + f"  [PM] Evening post  -> {config.EVENING_POST_TIME}")
     if config.TELEGRAM_BOT_TOKEN and config.TELEGRAM_CHAT_ID:
         print(Fore.BLUE + f"  [TG] Telegram bot  -> listening (chat {config.TELEGRAM_CHAT_ID})")
