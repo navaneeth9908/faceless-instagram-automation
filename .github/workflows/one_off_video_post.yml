@@ -1,0 +1,52 @@
+name: One-off social video publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_url:
+        description: "Direct HTTPS URL for the MP4 source"
+        required: true
+        type: string
+      caption:
+        description: "Caption and hashtags used on all three platforms"
+        required: true
+        type: string
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install HTTP dependency
+        run: pip install --no-cache-dir requests
+
+      - name: Publish and verify
+        env:
+          VIDEO_SOURCE_URL: ${{ inputs.source_url }}
+          POST_CAPTION: ${{ inputs.caption }}
+          BLOTATO_API_KEY: ${{ secrets.BLOTATO_API_KEY }}
+          BLOTATO_IG_ACCOUNT_ID: ${{ secrets.BLOTATO_IG_ACCOUNT_ID }}
+          BLOTATO_TT_ACCOUNT_ID: ${{ secrets.BLOTATO_TT_ACCOUNT_ID }}
+          BLOTATO_FB_ACCOUNT_ID: ${{ secrets.BLOTATO_FB_ACCOUNT_ID }}
+          BLOTATO_FB_PAGE_ID: ${{ secrets.BLOTATO_FB_PAGE_ID }}
+        run: python scripts/post_one_off_video.py
+
+      - name: Upload publish result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: one-off-post-result-${{ github.run_number }}
+          path: one_off_post_result.json
+          if-no-files-found: ignore
+          retention-days: 7
