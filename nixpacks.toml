@@ -1,8 +1,10 @@
 [phases.setup]
-nixPkgs = ["python312", "freetype", "libjpeg", "zlib", "libpng"]
+nixPkgs = ["python312", "ffmpeg", "freetype", "fontconfig", "dejavu_fonts", "libjpeg", "zlib", "libpng"]
 
 [phases.install]
 cmds = ["pip install -r requirements.txt"]
 
 [start]
-cmd = "python scheduler.py"
+# GitHub Actions owns the twice-daily carousel schedule. Railway runs only the
+# Telegram ingestion/approval worker so content is never posted twice.
+cmd = "python bot.py"

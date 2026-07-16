@@ -26,3 +26,6 @@ slack-sdk>=3.27.0
 
 # Utilities
 colorama>=0.4.6
+
+# Video ingestion and clipping
+yt-dlp>=2025.6.30

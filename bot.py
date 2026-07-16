@@ -1,7 +1,9 @@
 """
 Telegram bot entry point — runs on Railway 24/7.
-Listens for topic/URL/Instagram link → triggers full post pipeline.
-Scheduled auto-posts still run locally via scheduler.py.
+
+It accepts carousel topics/articles and approval-first video URLs. GitHub Actions
+owns the twice-daily carousel schedule; Railway must run only this bot worker to
+avoid duplicate scheduled posts.
 """
 
 import logging

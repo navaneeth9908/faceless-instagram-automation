@@ -21,7 +21,7 @@ for d in [ASSETS_DIR, FONTS_DIR, OUTPUT_DIR, DB_PATH.parent]:
 
 # ── OpenAI (content generation + text) ────────────────────────────────────
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
-OPENAI_TEXT_MODEL = "gpt-4o"
+OPENAI_TEXT_MODEL = os.getenv("OPENAI_TEXT_MODEL", "gpt-4o")
 
 # ── Replicate (FLUX 1.1 Pro image generation) ──────────────────────────────
 REPLICATE_API_TOKEN = os.getenv("REPLICATE_API_TOKEN", "")
@@ -45,7 +45,7 @@ GRAPH_API_BASE = f"https://graph.facebook.com/{GRAPH_API_VER}"
 IMGBB_API_KEY = os.getenv("IMGBB_API_KEY", "")
 
 # ── Apify (viral competitor scraping) ─────────────────────────────────────
-APIFY_API_KEY = os.getenv("Apify_API_Key", "")
+APIFY_API_KEY = os.getenv("APIFY_API_KEY", "") or os.getenv("Apify_API_Key", "")
 COMPETITOR_ACCOUNTS = [
     # Original high-performers
     "wealth",

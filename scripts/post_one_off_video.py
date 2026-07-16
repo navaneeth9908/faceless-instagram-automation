@@ -106,7 +106,9 @@ def submit_post(
     facebook_page_id: str | None = None,
 ) -> str:
     target: dict[str, object] = {"targetType": platform}
-    if platform == "tiktok":
+    if platform == "instagram":
+        target["isReel"] = True
+    elif platform == "tiktok":
         target.update(
             {
                 "privacyLevel": "PUBLIC_TO_EVERYONE",
@@ -122,6 +124,7 @@ def submit_post(
         if not facebook_page_id:
             raise RuntimeError("Facebook page ID is required")
         target["pageId"] = facebook_page_id
+        target["isReel"] = True
 
     body = {
         "post": {
