@@ -197,9 +197,9 @@ Study what's working in our niche right now. Notice: specific numbers, emotional
 
 KEY PATTERNS from high-performing posts above:
 - Hooks that name a company + action + number outperform generic statements 3x
-- "Comment [keyword] below" lines drive algorithmic distribution
+- Searchable names, companies, places, and topic keywords help discovery
 - Short paragraphs (1-2 sentences) outperform long ones
-- Questions at the end get 4x more comments than statements
+- Useful takeaways that earn saves and shares outperform engagement bait
 
 """
 
@@ -257,57 +257,54 @@ GOOD: "Netflix is buying Warner Bros for $83B — its biggest acquisition ever. 
 BAD: "This is a major breakthrough." — vague, no numbers, no context.
 Plain text, no markup. Do NOT repeat the headline.
 
-=== CAPTION FORMAT — CRITICAL FOR GROWTH ===
+=== CAPTION FORMAT — OPTIMIZED FOR SEARCH, SAVES, AND SHARES ===
 
-LINE 1 (HOOK): ONE sentence under 120 characters. Must contain a SPECIFIC NUMBER or STAT.
-FORMULA: [Number/Stat] + [Subject did X] + [surprising context] + [1 emoji at end]
+LINE 1 (HOOK): ONE sentence under 120 characters. It must contain a SPECIFIC NUMBER, NAMED ENTITY, or CONCRETE CLAIM.
+Use natural searchable keywords people would type into Instagram search: company, person, country, technology, and event.
+FORMULA: [Number/Specific fact] + [Named subject did X] + [surprising context] + [1 relevant emoji at end]
 FORBIDDEN starters: "Here's", "This is", "Just in", "You won't believe", "Did you know"
 USE ONLY: 🤯 ⚡️ 🧠 🔥 💰 🚀 🌍 🔬 — max 1 emoji, at end only
 
 WINNING HOOKS:
-  "OpenAI's model just beat human lawyers on 83% of economic tasks 🧠"
-  "China spent $1 billion to clone an Austrian village — here's why 🤯"
-  "A 19-year-old raised $4.5M to build AI that replaces radiologists 🔬"
+  "OpenAI's model beat human lawyers on 83% of economic tasks 🧠"
+  "China spent $1 billion to clone an Austrian village 🤯"
+  "A 19-year-old raised $4.5M to challenge radiology labs 🔬"
 
 [blank line]
 
-ONE TIGHT PARAGRAPH (2-3 sentences MAX): FACT → CONSEQUENCE.
-Sentence 1: Specific fact with number/name/date/scale.
-Sentence 2: What directly changes or who it impacts.
-Sentence 3 (optional): One sharp contrast or surprising implication.
+TWO SHORT PARAGRAPHS (3-5 sentences total):
+- Paragraph 1: FACT → CONTEXT. State what happened with exact names, numbers, location, and date when available.
+- Paragraph 2: CONSEQUENCE → TAKEAWAY. Explain why it matters to the reader without hype.
+- Naturally repeat the main topic keyword once for Instagram search discovery.
+- Keep every paragraph to 1-2 short sentences. Do not invent facts.
 
 [blank line]
-ONE debate question under 12 words. Specific trade-off, real choice, not vague philosophy.
-Example: "Would you trust an AI doctor over a human one?"
+
+VALUE CTA — no comment requests and no engagement bait:
+Write one natural line based on the story:
+  "Save this post for later, and share this with someone who follows AI."
+Adapt the final topic word to the story (AI, technology, startups, science, money, or world news).
+Never ask readers to comment, reply with a keyword, or DM for information.
 
 [blank line]
-COMMENT CTA (mandatory — drives algorithmic distribution):
-Pick the keyword most relevant to this story's topic:
-  AI stories     → Comment "AI" below 👇
-  Tech stories   → Comment "TECH" below 👇
-  Money stories  → Comment "MONEY" below 👇
-  Science stories→ Comment "SCIENCE" below 👇
-  World news     → Comment "NEWS" below 👇
-Write it exactly as: Comment "[KEYWORD]" below for the full breakdown 👇
+
+"Follow {config.CHANNEL_HANDLE} for clear daily updates on AI, technology, startups, and science."
 
 [blank line]
-"Follow {config.CHANNEL_HANDLE} for daily stories worth sharing."
 
-[blank line]
 Source: [source name from story]
 
 [blank line]
+
 [hashtags]
 
-=== HASHTAG STRATEGY — 15-20 HASHTAGS FOR MAXIMUM REACH ===
-New accounts surface in Explore ONLY through hashtags. Use the full formula:
-  3 MEGA (>1M posts)   : broad category e.g. #ai #technology #innovation
-  5 MID (200k-1M)      : topic-specific e.g. #openai #artificialintelligence
-  7+ NICHE (10k-200k)  : very specific to this story — from this bank:
-    {topic_tags}
-  ...add story-specific: person name, company name, country, event
-NEVER use: #mindblown #explorepage #learnontiktok (shadow-ban triggers)
-ROTATE hashtags — never repeat the same set in consecutive posts
+=== HASHTAG STRATEGY — 3-5 RELEVANT HASHTAGS ===
+Use only focused hashtags that accurately describe this specific story:
+  1 broad category hashtag, 2 topic-specific hashtags, and 1-2 entity/event hashtags.
+Prefer searchable relevance over generic reach. Rotate hashtags between posts.
+NEVER use: #mindblown #explorepage #viral #fyp #learnontiktok or unrelated trending tags.
+Available topic bank:
+  {topic_tags}
 
 === OUTPUT JSON SCHEMA ===
 Return ONLY valid JSON, no markdown fences:
@@ -320,8 +317,8 @@ Return ONLY valid JSON, no markdown fences:
       "image_search_query": "<vivid 6-12 word scene for AI image generation>"
     }}
   ],
-  "caption":  "<Full caption following format above — hook + paragraph + question + CTA + follow + source>",
-  "hashtags": "<15-20 hashtags space-separated, 3 mega + 5 mid + 7+ niche>"
+  "caption":  "<Full caption: search-friendly hook + two short value paragraphs + save/share CTA + follow + source>",
+  "hashtags": "<3-5 relevant hashtags: broad topic + specific topic + entity/event>"
 }}
 """.strip()
 
@@ -349,7 +346,9 @@ Critical rules:
 - image_search_query: photogenic and concrete (3-6 words)
 - Slide 7 is always the CTA slide
 - Caption hook MUST be under 125 characters (what shows before Instagram's "more")
-- Caption question MUST be specific enough to make someone stop scrolling to answer
+- Include natural searchable keywords for the main company, person, topic, country, or event
+- End with a useful save/share value line; do not ask readers to comment, reply with a keyword, or DM
+- Use only 3-5 highly relevant hashtags
 - Return ONLY the JSON object — no preamble, no markdown fences
 """.strip()
 
