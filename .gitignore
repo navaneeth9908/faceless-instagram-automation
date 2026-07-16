@@ -4,6 +4,11 @@
 # ── Generated output — too large for git ──────────────────────
 output/
 data/
+analysis_recent30/
+artifact_latest/
+one_off_result/
+verification_run_*/
+video_pipeline_verification/
 
 # ── Python cache ───────────────────────────────────────────────
 __pycache__/
