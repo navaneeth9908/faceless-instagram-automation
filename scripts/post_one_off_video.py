@@ -7,13 +7,15 @@ submission until Blotato reports published or failed.
 
 from __future__ import annotations
 
+import html
 import json
 import os
+import re
 import sys
 import tempfile
 import time
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import requests
 
@@ -34,16 +36,39 @@ def api_headers(api_key: str) -> dict[str, str]:
 
 
 def download_video(source_url: str, destination: Path) -> None:
-    with requests.get(source_url, stream=True, timeout=(30, 300)) as response:
-        response.raise_for_status()
-        content_type = response.headers.get("content-type", "").lower()
-        if "video" not in content_type and "octet-stream" not in content_type:
-            raise RuntimeError(f"Source URL did not return video content: {content_type!r}")
-        with destination.open("wb") as handle:
-            for chunk in response.iter_content(chunk_size=1024 * 1024):
-                if chunk:
-                    handle.write(chunk)
-    if destination.stat().st_size < 100_000:
+    session = requests.Session()
+    url = source_url
+    for attempt in range(2):
+        with session.get(url, stream=True, timeout=(30, 300)) as response:
+            response.raise_for_status()
+            content_type = response.headers.get("content-type", "").lower()
+            if "video" in content_type or "octet-stream" in content_type:
+                with destination.open("wb") as handle:
+                    for chunk in response.iter_content(chunk_size=1024 * 1024):
+                        if chunk:
+                            handle.write(chunk)
+                break
+
+            if "html" in content_type and attempt == 0:
+                page = response.text
+                match = re.search(
+                    r'<a[^>]+class=["\']download["\'][^>]+href=["\']([^"\']+)',
+                    page,
+                    flags=re.IGNORECASE,
+                )
+                if not match:
+                    raise RuntimeError("HTML source page did not contain a download link")
+                url = urljoin(response.url, html.unescape(match.group(1)))
+                print("Resolved source page to its direct video download")
+                continue
+
+            raise RuntimeError(
+                f"Source URL did not return video content: {content_type!r}"
+            )
+    else:
+        raise RuntimeError("Could not resolve the source video URL")
+
+    if not destination.exists() or destination.stat().st_size < 100_000:
         raise RuntimeError("Downloaded video is unexpectedly small")
     print(f"Downloaded source video ({destination.stat().st_size} bytes)")
 
